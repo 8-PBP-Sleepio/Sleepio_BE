@@ -1,0 +1,212 @@
+<?php
+
+namespace App\Http\Controllers\Api\Hotels;
+
+use App\Http\Controllers\Controller;
+use App\Models\Hotel;
+use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Validation\ValidationException;
+
+class HotelController extends Controller
+{
+    public function index(Request $request)
+    {
+        try {
+            $perPage = min((int) $request->query('per_page', 10), (int) config('hotel_booking.max_pagination_per_page', 50));
+            $search = $request->query('search');
+
+            $data = Hotel::with('hotelImages')
+                ->when($search, function ($query) use ($search): void {
+                    $query->where(function ($query) use ($search): void {
+                        $query->where('name', 'LIKE', "%{$search}%")
+                            ->orWhere('city', 'LIKE', "%{$search}%");
+                    });
+                })
+                ->when($request->query('city'), fn ($query, $city) => $query->where('city', $city))
+                ->orderByDesc('average_rating')
+                ->latest()
+                ->paginate($perPage);
+
+            return response()->json([
+                'status' => true,
+                'message' => 'Get successful',
+                'data' => $data,
+            ], 200);
+        } catch (\Exception $e) {
+            return response()->json([
+                'status' => false,
+                'message' => 'Something went wrong',
+                'error' => $e->getMessage(),
+            ], 400);
+        }
+    }
+
+    public function store(Request $request)
+    {
+        try {
+            $validated = $request->validate([
+                'name' => 'required|string|max:255',
+                'description' => 'required|string',
+                'address' => 'required|string|max:255',
+                'city' => 'required|string|max:100',
+                'latitude' => 'nullable|numeric|between:-90,90',
+                'longitude' => 'nullable|numeric|between:-180,180',
+                'thumbnail' => 'nullable|string|max:255',
+                'images' => 'nullable|array',
+                'images.*' => 'required|string|max:255',
+            ]);
+
+            $data = DB::transaction(function () use ($validated) {
+                $images = $validated['images'] ?? [];
+                unset($validated['images']);
+
+                $hotel = Hotel::create($validated);
+
+                foreach ($images as $image) {
+                    $hotel->hotelImages()->create(['image_url' => $image]);
+                }
+
+                return $hotel->load('hotelImages');
+            });
+
+            return response()->json([
+                'status' => true,
+                'message' => 'Create successful',
+                'data' => $data,
+            ], 201);
+        } catch (ValidationException $e) {
+            return response()->json([
+                'status' => false,
+                'message' => 'Validation failed',
+                'errors' => $e->errors(),
+            ], 422);
+        } catch (\Exception $e) {
+            return response()->json([
+                'status' => false,
+                'message' => 'Something went wrong',
+                'error' => $e->getMessage(),
+            ], 400);
+        }
+    }
+
+    public function show($id)
+    {
+        try {
+            $data = Hotel::with([
+                'hotelImages',
+                'rooms.roomType',
+                'rooms.roomImages',
+                'rooms.facilities',
+            ])->find($id);
+
+            if (! $data) {
+                return response()->json([
+                    'status' => false,
+                    'message' => 'Data not found',
+                ], 404);
+            }
+
+            return response()->json([
+                'status' => true,
+                'message' => 'Get successful',
+                'data' => $data,
+            ], 200);
+        } catch (\Exception $e) {
+            return response()->json([
+                'status' => false,
+                'message' => 'Something went wrong',
+                'error' => $e->getMessage(),
+            ], 400);
+        }
+    }
+
+    public function update(Request $request, $id)
+    {
+        try {
+            $data = Hotel::find($id);
+
+            if (! $data) {
+                return response()->json([
+                    'status' => false,
+                    'message' => 'Data not found',
+                ], 404);
+            }
+
+            $validated = $request->validate([
+                'name' => 'required|string|max:255',
+                'description' => 'required|string',
+                'address' => 'required|string|max:255',
+                'city' => 'required|string|max:100',
+                'latitude' => 'nullable|numeric|between:-90,90',
+                'longitude' => 'nullable|numeric|between:-180,180',
+                'thumbnail' => 'nullable|string|max:255',
+                'images' => 'nullable|array',
+                'images.*' => 'required|string|max:255',
+            ]);
+
+            $data = DB::transaction(function () use ($data, $validated) {
+                $images = $validated['images'] ?? null;
+                unset($validated['images']);
+
+                $data->update($validated);
+
+                if (is_array($images)) {
+                    $data->hotelImages()->delete();
+
+                    foreach ($images as $image) {
+                        $data->hotelImages()->create(['image_url' => $image]);
+                    }
+                }
+
+                return $data->refresh()->load('hotelImages');
+            });
+
+            return response()->json([
+                'status' => true,
+                'message' => 'Update successful',
+                'data' => $data,
+            ], 200);
+        } catch (ValidationException $e) {
+            return response()->json([
+                'status' => false,
+                'message' => 'Validation failed',
+                'errors' => $e->errors(),
+            ], 422);
+        } catch (\Exception $e) {
+            return response()->json([
+                'status' => false,
+                'message' => 'Something went wrong',
+                'error' => $e->getMessage(),
+            ], 400);
+        }
+    }
+
+    public function destroy($id)
+    {
+        try {
+            $data = Hotel::find($id);
+
+            if (! $data) {
+                return response()->json([
+                    'status' => false,
+                    'message' => 'Data not found',
+                ], 404);
+            }
+
+            $data->delete();
+
+            return response()->json([
+                'status' => true,
+                'message' => 'Delete successful',
+                'data' => $data,
+            ], 200);
+        } catch (\Exception $e) {
+            return response()->json([
+                'status' => false,
+                'message' => 'Something went wrong',
+                'error' => $e->getMessage(),
+            ], 400);
+        }
+    }
+}
