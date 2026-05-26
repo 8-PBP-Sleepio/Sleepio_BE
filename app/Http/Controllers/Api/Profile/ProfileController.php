@@ -35,7 +35,7 @@ class ProfileController extends Controller
             $validated = $request->validate([
                 'name' => 'required|string|max:255',
                 'email' => ['required', 'email', 'max:255', Rule::unique('users', 'email')->ignore($data->id)],
-                'password' => ['nullable', 'confirmed', Password::min(8)],
+                'password' => ['nullable', 'confirmed', Password::min(6)],
                 'phone' => 'nullable|string|max:30',
                 'profile_photo' => 'nullable|string|max:255',
                 'google_id' => 'nullable|string|max:255',

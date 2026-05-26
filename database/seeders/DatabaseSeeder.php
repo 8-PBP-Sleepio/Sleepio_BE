@@ -24,10 +24,7 @@ class DatabaseSeeder extends Seeder
 {
     public function run(): void
     {
-        $testUser = User::factory()->create([
-            'name' => 'Test User',
-            'email' => 'test@example.com',
-        ]);
+        $testUser = LoginUserSeeder::seedUser();
 
         $users = User::factory(19)->create()->prepend($testUser);
 
