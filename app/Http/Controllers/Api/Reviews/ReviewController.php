@@ -15,17 +15,55 @@ class ReviewController extends Controller
     {
         try {
             $perPage = min((int) $request->query('per_page', 10), (int) config('hotel_booking.max_pagination_per_page', 50));
+            $sort = $request->query('sort', 'latest'); // latest | popular | picture
+            $roomId = $request->query('room_id');
+            $hotelId = $request->query('hotel_id');
 
-            $data = Review::with(['user', 'room.hotel', 'reviewImages'])
-                ->when($request->query('room_id'), fn ($query, $roomId) => $query->where('room_id', $roomId))
-                ->when($request->query('hotel_id'), fn ($query, $hotelId) => $query->whereHas('room', fn ($roomQuery) => $roomQuery->where('hotel_id', $hotelId)))
-                ->latest()
-                ->paginate($perPage);
+            $query = Review::with(['user', 'room.hotel', 'reviewImages'])
+                ->when($roomId, fn ($q, $id) => $q->where('room_id', $id))
+                ->when($hotelId, fn ($q, $id) => $q->whereHas('room', fn ($r) => $r->where('hotel_id', $id)));
+
+            // Filter hanya review yang punya foto
+            if ($sort === 'picture') {
+                $query->whereHas('reviewImages');
+            }
+
+            // Sorting
+            if ($sort === 'popular') {
+                $query->orderByDesc('rating')->orderByDesc('created_at');
+            } else {
+                $query->latest();
+            }
+
+            $reviews = $query->paginate($perPage);
+
+            // Rating distribution (untuk bar chart bintang 1-5)
+            $ratingDistribution = null;
+            if ($roomId || $hotelId) {
+                $distQuery = Review::when($roomId, fn ($q, $id) => $q->where('room_id', $id))
+                    ->when($hotelId, fn ($q, $id) => $q->whereHas('room', fn ($r) => $r->where('hotel_id', $id)));
+
+                $ratingDistribution = $distQuery->select('rating', DB::raw('count(*) as total'))
+                    ->groupBy('rating')
+                    ->orderByDesc('rating')
+                    ->get()
+                    ->keyBy('rating')
+                    ->map(fn ($item) => $item->total);
+
+                // Pastikan semua bintang 1-5 ada
+                $distribution = [];
+                for ($i = 5; $i >= 1; $i--) {
+                    $distribution[$i] = $ratingDistribution->get($i, 0);
+                }
+
+                $ratingDistribution = $distribution;
+            }
 
             return response()->json([
                 'status' => true,
                 'message' => 'Get successful',
-                'data' => $data,
+                'rating_distribution' => $ratingDistribution,
+                'data' => $reviews,
             ], 200);
         } catch (\Exception $e) {
             return response()->json([
