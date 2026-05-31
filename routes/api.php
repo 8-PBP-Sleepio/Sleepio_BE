@@ -32,6 +32,7 @@ Route::middleware('auth:sanctum')->group(function (): void {
     Route::get('profile', [ProfileController::class, 'show']);
     Route::put('profile', [ProfileController::class, 'update']);
     Route::patch('profile', [ProfileController::class, 'update']);
+    Route::post('profile/photo', [ProfileController::class, 'updatePhoto']);
 
     Route::post('uploads/images', [UploadController::class, 'image']);
 

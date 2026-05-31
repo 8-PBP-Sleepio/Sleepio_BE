@@ -114,6 +114,40 @@ Kirim `id_token` dari Google Sign-In frontend.
 
 Response berhasil sama seperti login biasa: mengembalikan `token_type`, `access_token`, dan `user`.
 
+### Get Profile
+
+`GET /api/profile`
+
+Butuh header `Authorization: Bearer <access_token>`.
+
+### Update Profile
+
+`PATCH /api/profile`
+
+Kirim field yang ingin diubah saja.
+
+```json
+{
+  "name": "Jane",
+  "email": "jane123@gmail.com",
+  "phone": "081234567890",
+  "profile_photo": "uploads/profiles/jane.jpg",
+  "password": "password123"
+}
+```
+
+Jika frontend memakai konfirmasi password, kirim juga `password_confirmation`. Field `password` boleh dikosongkan bila tidak ingin mengganti password.
+
+### Update Profile Photo
+
+`POST /api/profile/photo`
+
+Form-data:
+
+```text
+image: <file jpg/jpeg/png/webp max 2MB>
+```
+
 ### Search Hotels
 
 `GET /api/hotels?search=yogyakarta&per_page=10`
