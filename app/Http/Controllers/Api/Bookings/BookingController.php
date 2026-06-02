@@ -8,7 +8,6 @@ use App\Models\Booking;
 use App\Models\BookingAddon;
 use App\Models\Room;
 use App\Models\User;
-use Barryvdh\DomPDF\Facade\Pdf;
 use Carbon\Carbon;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -39,6 +38,10 @@ class BookingController extends Controller
                 ->where('user_id', $request->user()->id)
                 ->latest()
                 ->paginate(10);
+
+            $data->getCollection()->transform(
+                fn (Booking $booking): Booking => $this->attachReceiptLinks($booking)
+            );
 
             return response()->json([
                 'status' => true,
@@ -192,30 +195,11 @@ class BookingController extends Controller
                 $qrPath = 'qrcodes/' . $bookingCode . '.svg';
                 Storage::disk('public')->put($qrPath, $qrImage);
                 $booking->update(['qr_code' => $qrPath]);
-            } catch (\Exception $e) {
+            } catch (\Throwable $e) {
                 // Skip QR generation jika error
             }
 
-            /**
-             * GENERATE PDF RECEIPT (Optional)
-             */
-            try {
-                $booking->load([
-                    'room.hotel',
-                    'room.roomType',
-                    'bookingAddons.addon',
-                ]);
-
-                $pdf = Pdf::loadView('pdf.receipt', [
-                    'booking' => $booking,
-                ]);
-
-                $pdfPath = 'receipts/' . $bookingCode . '.pdf';
-                Storage::disk('public')->put($pdfPath, $pdf->output());
-                $booking->update(['pdf_receipt' => $pdfPath]);
-            } catch (\Exception $e) {
-                // Skip PDF generation jika error
-            }
+            $booking = $this->attachReceiptLinks($booking);
 
             DB::commit();
 
@@ -231,6 +215,8 @@ class BookingController extends Controller
                     'subtotal' => $booking->subtotal,
                     'admin_fee' => $booking->admin_fee,
                     'total_price' => $booking->total_price,
+                    'pdf_receipt' => $booking->pdf_receipt,
+                    'receipt_data_url' => $booking->receipt_data_url,
                 ],
             ], 201);
 
@@ -271,6 +257,8 @@ class BookingController extends Controller
                     'message' => 'Data not found',
                 ], 404);
             }
+
+            $data = $this->attachReceiptLinks($data);
 
             return response()->json([
                 'status' => true,
@@ -325,5 +313,127 @@ class BookingController extends Controller
                 'file' => $e->getFile(),
             ], 500);
         }
+    }
+
+    public function receipt(Request $request, $id)
+    {
+        try {
+            $booking = Booking::with([
+                'user',
+                'room.hotel',
+                'room.roomType',
+                'bookingAddons.addon',
+                'payment',
+            ])->find($id);
+
+            if (! $booking) {
+                return response()->json([
+                    'status' => false,
+                    'message' => 'Data not found',
+                ], 404);
+            }
+
+            if ($request->user() && $booking->user_id !== $request->user()->id) {
+                return response()->json([
+                    'status' => false,
+                    'message' => 'Forbidden',
+                ], 403);
+            }
+
+            $booking = $this->attachReceiptLinks($booking);
+
+            return response()->json([
+                'status' => true,
+                'message' => 'Receipt data ready',
+                'data' => $this->receiptPayload($booking),
+            ], 200);
+
+        } catch (\Exception $e) {
+            return response()->json([
+                'status' => false,
+                'message' => $e->getMessage(),
+                'line' => $e->getLine(),
+                'file' => $e->getFile(),
+            ], 500);
+        }
+    }
+
+    private function attachReceiptLinks(Booking $booking): Booking
+    {
+        $booking->setAttribute(
+            'pdf_receipt_url',
+            $booking->pdf_receipt ? Storage::disk('public')->url($booking->pdf_receipt) : null
+        );
+        $booking->setAttribute('receipt_data_url', route('bookings.receipt', $booking->id));
+
+        return $booking;
+    }
+
+    private function receiptPayload(Booking $booking): array
+    {
+        $booking->loadMissing([
+            'user',
+            'room.hotel',
+            'room.roomType',
+            'bookingAddons.addon',
+            'payment',
+        ]);
+
+        $room = $booking->room;
+        $hotel = $room?->hotel;
+        $payment = $booking->payment;
+        $addons = $booking->bookingAddons->map(function (BookingAddon $bookingAddon): array {
+            return [
+                'id' => $bookingAddon->addon_id,
+                'name' => $bookingAddon->addon?->name ?? 'Addon',
+                'qty' => $bookingAddon->qty,
+                'subtotal' => (float) $bookingAddon->subtotal,
+            ];
+        })->values();
+
+        return [
+            'generated_at' => now()->toIso8601String(),
+            'barcode_value' => $booking->booking_code,
+            'booking' => [
+                'id' => $booking->id,
+                'order_number' => $booking->booking_code,
+                'booking_date' => $booking->created_at?->toIso8601String(),
+                'status' => $booking->status,
+                'check_in' => $booking->check_in?->toDateString(),
+                'check_out' => $booking->check_out?->toDateString(),
+                'duration_nights' => $booking->total_night,
+                'guest_total' => $booking->guest_total,
+            ],
+            'guest' => [
+                'name' => $booking->user?->name,
+                'email' => $booking->user?->email,
+                'phone' => $booking->user?->phone,
+            ],
+            'hotel' => [
+                'name' => $hotel?->name,
+                'address' => $hotel?->address,
+                'city' => $hotel?->city,
+            ],
+            'room' => [
+                'id' => $room?->id,
+                'name' => $room?->title,
+                'type' => $room?->roomType?->name,
+                'price_per_night' => $room ? (float) $room->price_per_night : null,
+            ],
+            'payment' => [
+                'method' => $payment?->payment_method,
+                'status' => $payment?->payment_status ?? 'pending',
+                'transaction_id' => $payment?->transaction_id,
+                'paid_at' => $payment?->paid_at?->toIso8601String(),
+            ],
+            'addons' => $addons,
+            'price_detail' => [
+                'room_price' => (float) $booking->subtotal,
+                'addons_total' => (float) $booking->bookingAddons->sum('subtotal'),
+                'discount' => 0,
+                'admin_fee' => (float) $booking->admin_fee,
+                'total' => (float) $booking->total_price,
+            ],
+        ];
     }
 }

@@ -18,16 +18,20 @@ use App\Models\RoomType;
 use App\Models\User;
 use Illuminate\Database\Seeder;
 use Illuminate\Support\Collection;
+use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Str;
 
 class DatabaseSeeder extends Seeder
 {
     public function run(): void
     {
-        $testUser = User::factory()->create([
-            'name' => 'Test User',
-            'email' => 'test@example.com',
-        ]);
+        $testUser = User::updateOrCreate(
+            ['email' => 'test@example.com'],
+            [
+                'name' => 'Test User',
+                'password' => Hash::make('password123'),
+            ],
+        );
 
         $users = User::factory(19)->create()->prepend($testUser);
 
@@ -42,7 +46,10 @@ class DatabaseSeeder extends Seeder
             ['name' => 'Bathtub', 'icon' => 'bath'],
             ['name' => 'Workspace', 'icon' => 'briefcase'],
             ['name' => 'Mini Bar', 'icon' => 'glass-water'],
-        ])->map(fn (array $facility) => Facility::create($facility));
+        ])->map(fn (array $facility) => Facility::updateOrCreate(
+            ['name' => $facility['name']],
+            $facility,
+        ));
 
         $addons = collect([
             ['name' => 'Breakfast Package', 'price' => 85000],
@@ -51,10 +58,13 @@ class DatabaseSeeder extends Seeder
             ['name' => 'Late Checkout', 'price' => 150000],
             ['name' => 'Romantic Decoration', 'price' => 250000],
             ['name' => 'Laundry Package', 'price' => 120000],
-        ])->map(fn (array $addon) => Addon::create($addon));
+        ])->map(fn (array $addon) => Addon::updateOrCreate(
+            ['name' => $addon['name']],
+            $addon,
+        ));
 
         $roomTypes = collect(['Standard', 'Superior', 'Deluxe', 'Executive', 'Suite', 'Family'])
-            ->map(fn (string $name) => RoomType::create(['name' => $name]));
+            ->map(fn (string $name) => RoomType::firstOrCreate(['name' => $name]));
 
         $hotels = Hotel::factory(10)->create();
 
