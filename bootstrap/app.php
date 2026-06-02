@@ -7,6 +7,8 @@ use Illuminate\Http\Request;
 use Illuminate\Validation\ValidationException;
 use Symfony\Component\HttpFoundation\Response;
 use Symfony\Component\HttpKernel\Exception\HttpExceptionInterface;
+use Illuminate\Auth\AuthenticationException;
+
 
 return Application::configure(basePath: dirname(__DIR__))
     ->withRouting(
@@ -19,17 +21,18 @@ return Application::configure(basePath: dirname(__DIR__))
         //
     })
     ->withExceptions(function (Exceptions $exceptions): void {
-        $exceptions->render(function (ValidationException $exception, Request $request) {
-            if (! $request->is('api/*')) {
-                return null;
-            }
+         $exceptions->render(function (AuthenticationException $exception, Request $request) {
 
-            return response()->json([
-                'status' => false,
-                'message' => 'Validation failed',
-                'errors' => $exception->errors(),
-            ], 422);
-        });
+        if (! $request->is('api/*')) {
+            return null;
+        }
+
+        return response()->json([
+            'status' => false,
+            'message' => 'Unauthenticated.',
+        ], 401);
+    });
+
 
         $exceptions->render(function (Throwable $exception, Request $request) {
             if (! $request->is('api/*')) {
@@ -41,10 +44,7 @@ return Application::configure(basePath: dirname(__DIR__))
                 : 500;
 
             $defaultMessage = Response::$statusTexts[$status] ?? 'Request failed.';
-            $message = $status === 500
-                ? 'Server error.'
-                : ($exception->getMessage() ?: $defaultMessage);
-
+           $message = $exception->getMessage() ?: $defaultMessage;
             return response()->json([
                 'status' => false,
                 'message' => $message,
