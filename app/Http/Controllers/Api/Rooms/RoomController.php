@@ -251,9 +251,10 @@ class RoomController extends Controller
         }
         
     }
-   public function getRoomTypesByHotel($hotelId)
+  public function getRoomTypesByHotel(Request $request, $hotelId)  // ← PASTIKAN ADA Request $request
 {
     try {
+        // Ambil room types yang memiliki rooms di hotel tertentu
         $roomTypes = RoomType::whereHas('rooms', function($query) use ($hotelId) {
             $query->where('hotel_id', $hotelId);
         })
@@ -262,6 +263,7 @@ class RoomController extends Controller
         }])
         ->get();
         
+        // Format response
         $data = $roomTypes->map(function($roomType) use ($hotelId) {
             $rooms = $roomType->rooms->where('hotel_id', $hotelId);
             $firstRoom = $rooms->first();
@@ -272,9 +274,9 @@ class RoomController extends Controller
                 'description' => $roomType->description ?? '',
                 'min_price' => (float) $rooms->min('price_per_night'),
                 'max_price' => (float) $rooms->max('price_per_night'),
-                'capacity' => $firstRoom ? $firstRoom->capacity : 2,
+                'capacity' => $firstRoom ? ($firstRoom->capacity ?? 2) : 2,  // 🔥 AMBIL DARI ROOM
                 'available_rooms' => $rooms->sum('available_room'),
-                'sample_room_id' => $firstRoom ? $firstRoom->id : 0,  // 🔥 TAMBAHKAN INI
+                'sample_room_id' => $firstRoom ? $firstRoom->id : 0,
                 'images' => $firstRoom && $firstRoom->roomImages ? $firstRoom->roomImages->pluck('image_url') : [],
                 'facilities' => $roomType->facilities ?? [],
             ];
@@ -290,7 +292,9 @@ class RoomController extends Controller
         return response()->json([
             'status' => false,
             'message' => $e->getMessage(),
+            'line' => $e->getLine(),
         ], 500);
     }
 }
 }
+

@@ -74,10 +74,12 @@ class BookingController extends Controller
             $room = Room::with('roomType')->findOrFail($validated['room_id']);
 
             /**
-             * CHECK ROOM AVAILABILITY
+             * 🔥 PERBAIKAN CHECK ROOM AVAILABILITY
+             * Hanya menghitung booking yang sudah PAID (bukan pending)
+             * Karena pending belum mengurangi available_room
              */
-            $overlapBooking = Booking::where('room_id', $room->id)
-                ->where('status', '!=', 'cancelled')
+            $paidBookings = Booking::where('room_id', $room->id)
+                ->where('status', 'paid')  // 🔥 Hanya booking yang sudah dibayar
                 ->where(function ($query) use ($validated) {
                     $query->whereBetween('check_in', [
                         $validated['check_in'],
@@ -90,10 +92,13 @@ class BookingController extends Controller
                 })
                 ->count();
 
-            if ($overlapBooking >= $room->available_room) {
+            // available_room yang tersedia = total stok - booking yang sudah paid
+            $availableNow = $room->total_room - $paidBookings;
+
+            if ($availableNow <= 0) {
                 return response()->json([
                     'status' => false,
-                    'message' => 'Room not available',
+                    'message' => 'Room not available for selected dates. Only ' . $room->total_room . ' room(s) available, but ' . $paidBookings . ' already booked.',
                 ], 400);
             }
 
@@ -104,7 +109,7 @@ class BookingController extends Controller
                 ->diffInDays($validated['check_out']);
 
             /**
-             * ROOM PRICE - PERBAIKAN: pakai price_per_night
+             * ROOM PRICE
              */
             $roomPrice = $room->price_per_night;
             $roomTotal = $roomPrice * $totalNight;
@@ -129,7 +134,7 @@ class BookingController extends Controller
             $bookingCode = 'BOOK-' . now()->format('Ymd') . '-' . strtoupper(Str::random(6));
 
             /**
-             * GET USER ID - PERBAIKAN: handle jika user tidak login
+             * GET USER ID - handle jika user tidak login
              */
             $userId = $request->user()?->id;
             
@@ -177,7 +182,7 @@ class BookingController extends Controller
             }
 
             /**
-             * GENERATE QR CODE (Optional, bisa di-skip dulu)
+             * GENERATE QR CODE (Optional)
              */
             try {
                 $qrImage = QrCode::format('svg')
@@ -192,7 +197,7 @@ class BookingController extends Controller
             }
 
             /**
-             * GENERATE PDF RECEIPT (Optional, bisa di-skip dulu)
+             * GENERATE PDF RECEIPT (Optional)
              */
             try {
                 $booking->load([
@@ -286,22 +291,21 @@ class BookingController extends Controller
     public function destroy(Request $request, $id)
     {
         try {
-            // Jika tidak login, return error
-            if (!$request->user()) {
-                return response()->json([
-                    'status' => false,
-                    'message' => 'Unauthorized',
-                ], 401);
-            }
-            
-            $booking = Booking::where('user_id', $request->user()->id)
-                ->find($id);
+            $booking = Booking::with('payment')->where('user_id', $request->user()->id)->find($id);
 
             if (! $booking) {
                 return response()->json([
                     'status' => false,
                     'message' => 'Data not found',
                 ], 404);
+            }
+
+            // Jika booking sudah paid, kembalikan available_room
+            if ($booking->status === 'paid') {
+                $room = Room::find($booking->room_id);
+                if ($room) {
+                    $room->increment('available_room');
+                }
             }
 
             $booking->update([
@@ -313,7 +317,6 @@ class BookingController extends Controller
                 'message' => 'Booking cancelled',
                 'data' => $booking,
             ], 200);
-
         } catch (\Exception $e) {
             return response()->json([
                 'status' => false,

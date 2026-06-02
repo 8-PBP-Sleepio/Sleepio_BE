@@ -26,25 +26,26 @@ Route::prefix('v1')->group(function (): void {
     Route::apiResource('addons', AddonController::class)->only(['index', 'show']);
 
     // TARUH BOOKING DI LUAR MIDDLEWARE (SEMENTARA)
-    Route::apiResource('bookings', BookingController::class);
+    
     Route::get('hotels/{hotelId}/room-types', [RoomController::class, 'getRoomTypesByHotel']);
 
     // COMMENT SEMUA MIDDLEWARE AUTH DULU
     // Route::middleware('auth:sanctum')->group(function (): void {
-    //     Route::get('auth/me', [AuthController::class, 'me']);
-    //     Route::post('auth/logout', [AuthController::class, 'logout']);
-    //     Route::get('profile', [ProfileController::class, 'show']);
-    //     Route::put('profile', [ProfileController::class, 'update']);
-    //     Route::patch('profile', [ProfileController::class, 'update']);
-    //     Route::post('uploads/images', [UploadController::class, 'image']);
-    //     Route::apiResource('hotels', HotelController::class)->only(['store', 'update', 'destroy']);
-    //     Route::apiResource('rooms', RoomController::class)->only(['store', 'update', 'destroy']);
-    //     Route::apiResource('room-types', RoomTypeController::class)->only(['store', 'update', 'destroy']);
-    //     Route::apiResource('facilities', FacilityController::class)->only(['store', 'update', 'destroy']);
-    //     Route::apiResource('addons', AddonController::class)->only(['store', 'update', 'destroy']);
-    //     Route::apiResource('bookings', BookingController::class);
-    //     Route::apiResource('payments', PaymentController::class);
-    //     Route::apiResource('reviews', ReviewController::class)->only(['store', 'update', 'destroy']);
-    //     Route::apiResource('notifications', NotificationController::class);
+        Route::get('auth/me', [AuthController::class, 'me']);
+        Route::post('auth/logout', [AuthController::class, 'logout']);
+        Route::get('profile', [ProfileController::class, 'show']);
+        Route::put('profile', [ProfileController::class, 'update']);
+        Route::patch('profile', [ProfileController::class, 'update']);
+        Route::post('uploads/images', [UploadController::class, 'image']);
+        Route::apiResource('bookings', BookingController::class);
+        Route::apiResource('hotels', HotelController::class)->only(['store', 'update', 'destroy']);
+        Route::apiResource('rooms', RoomController::class)->only(['store', 'update', 'destroy']);
+        Route::apiResource('room-types', RoomTypeController::class)->only(['store', 'update', 'destroy']);
+        Route::apiResource('facilities', FacilityController::class)->only(['store', 'update', 'destroy']);
+        Route::apiResource('addons', AddonController::class)->only(['store', 'update', 'destroy']);
+        Route::apiResource('bookings', BookingController::class);
+        Route::apiResource('payments', PaymentController::class);
+        Route::apiResource('reviews', ReviewController::class)->only(['store', 'update', 'destroy']);
+        Route::apiResource('notifications', NotificationController::class);
     // });
 });
