@@ -42,6 +42,8 @@ Route::middleware('auth:sanctum')->group(function (): void {
     Route::apiResource('facilities', FacilityController::class)->only(['store', 'update', 'destroy']);
     Route::apiResource('addons', AddonController::class)->only(['store', 'update', 'destroy']);
 
+    Route::get('bookings/{booking}/receipt', [BookingController::class, 'receipt'])
+        ->name('bookings.receipt');
     Route::apiResource('bookings', BookingController::class);
     Route::apiResource('payments', PaymentController::class);
     Route::apiResource('reviews', ReviewController::class)->only(['store', 'update', 'destroy']);
