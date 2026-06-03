@@ -21,28 +21,18 @@ class AuthController extends Controller
                     'name' => 'required|string|max:255',
                     'email' => 'required|email|max:255|unique:users,email',
                     'password' => ['required', 'confirmed', Password::min(6)],
-                    'phone' => 'nullable|string|max:30',
-                    'profile_photo' => 'nullable|string|max:255',
-                    'google_id' => 'nullable|string|max:255',
-                    'device_name' => 'nullable|string|max:100',
                 ],
                 [
                     'email.unique' => 'Email already registered',
                 ],
             );
 
-            $deviceName = $validated['device_name'] ?? 'mobile';
-            unset($validated['device_name']);
-
             $data = User::create($validated);
-            $token = $data->createToken($deviceName)->plainTextToken;
 
             return response()->json([
                 'status' => true,
                 'message' => 'Register successful',
                 'data' => [
-                    'token_type' => 'Bearer',
-                    'access_token' => $token,
                     'user' => $data,
                 ],
             ], 201);

@@ -4,6 +4,8 @@ namespace App\Http\Controllers\Api\Rooms;
 
 use App\Http\Controllers\Controller;
 use App\Models\Room;
+       
+use App\Models\RoomType;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\Rule;
@@ -247,5 +249,52 @@ class RoomController extends Controller
                 'error' => $e->getMessage(),
             ], 400);
         }
+        
+    }
+  public function getRoomTypesByHotel(Request $request, $hotelId)  // ← PASTIKAN ADA Request $request
+{
+    try {
+        // Ambil room types yang memiliki rooms di hotel tertentu
+        $roomTypes = RoomType::whereHas('rooms', function($query) use ($hotelId) {
+            $query->where('hotel_id', $hotelId);
+        })
+        ->with(['rooms' => function($query) use ($hotelId) {
+            $query->where('hotel_id', $hotelId);
+        }])
+        ->get();
+        
+        // Format response
+        $data = $roomTypes->map(function($roomType) use ($hotelId) {
+            $rooms = $roomType->rooms->where('hotel_id', $hotelId);
+            $firstRoom = $rooms->first();
+            
+            return [
+                'id' => $roomType->id,
+                'name' => $roomType->name,
+                'description' => $roomType->description ?? '',
+                'min_price' => (float) $rooms->min('price_per_night'),
+                'max_price' => (float) $rooms->max('price_per_night'),
+                'capacity' => $firstRoom ? ($firstRoom->capacity ?? 2) : 2,  // 🔥 AMBIL DARI ROOM
+                'available_rooms' => $rooms->sum('available_room'),
+                'sample_room_id' => $firstRoom ? $firstRoom->id : 0,
+                'images' => $firstRoom && $firstRoom->roomImages ? $firstRoom->roomImages->pluck('image_url') : [],
+                'facilities' => $roomType->facilities ?? [],
+            ];
+        });
+        
+        return response()->json([
+            'status' => true,
+            'message' => 'Get successful',
+            'data' => $data,
+        ], 200);
+        
+    } catch (\Exception $e) {
+        return response()->json([
+            'status' => false,
+            'message' => $e->getMessage(),
+            'line' => $e->getLine(),
+        ], 500);
     }
 }
+}
+

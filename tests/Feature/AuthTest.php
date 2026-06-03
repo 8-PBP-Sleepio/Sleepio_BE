@@ -11,38 +11,36 @@ class AuthTest extends TestCase
 {
     use RefreshDatabase;
 
-    public function test_user_can_register_and_receive_token(): void
+    public function test_user_can_register_without_login_token(): void
     {
         $response = $this->postJson('/api/auth/register', [
             'name' => 'Kinaya',
             'email' => 'kinaya@example.com',
             'password' => 'secret',
             'password_confirmation' => 'secret',
-            'phone' => '081234567890',
-            'device_name' => 'flutter-android',
         ]);
 
         $response
             ->assertCreated()
             ->assertJsonPath('status', true)
             ->assertJsonPath('message', 'Register successful')
-            ->assertJsonPath('data.token_type', 'Bearer')
             ->assertJsonPath('data.user.email', 'kinaya@example.com')
             ->assertJsonStructure([
                 'data' => [
-                    'access_token',
-                    'user' => ['id', 'name', 'email', 'phone'],
+                    'user' => ['id', 'name', 'email'],
                 ],
-            ]);
+            ])
+            ->assertJsonMissingPath('data.access_token')
+            ->assertJsonMissingPath('data.token_type');
 
         $user = User::where('email', 'kinaya@example.com')->firstOrFail();
 
         $this->assertNotSame('secret', $user->password);
         $this->assertDatabaseHas('users', [
             'email' => 'kinaya@example.com',
-            'phone' => '081234567890',
+            'phone' => null,
         ]);
-        $this->assertDatabaseCount('personal_access_tokens', 1);
+        $this->assertDatabaseCount('personal_access_tokens', 0);
     }
 
     public function test_register_requires_unique_email(): void
