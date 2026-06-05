@@ -26,7 +26,7 @@ class UploadController extends Controller
                 'message' => 'Upload successful',
                 'data' => [
                     'path' => $path,
-                    'url' => Storage::disk('public')->url($path),
+                    'url' => asset('storage/'.$path),
                 ],
             ], 201);
         } catch (ValidationException $e) {

@@ -14,19 +14,8 @@ class HotelController extends Controller
     {
         try {
             $perPage = min((int) $request->query('per_page', 10), (int) config('hotel_booking.max_pagination_per_page', 50));
-            $search = $request->query('search');
 
-            $data = Hotel::with('hotelImages')
-                ->when($search, function ($query) use ($search): void {
-                    $query->where(function ($query) use ($search): void {
-                        $query->where('name', 'LIKE', "%{$search}%")
-                            ->orWhere('city', 'LIKE', "%{$search}%");
-                    });
-                })
-                ->when($request->query('city'), fn ($query, $city) => $query->where('city', $city))
-                ->orderByDesc('average_rating')
-                ->latest()
-                ->paginate($perPage);
+            $data = $this->paginateHotels($request, $perPage);
 
             return response()->json([
                 'status' => true,
@@ -208,5 +197,31 @@ class HotelController extends Controller
                 'error' => $e->getMessage(),
             ], 400);
         }
+    }
+
+    private function paginateHotels(Request $request, int $perPage)
+    {
+        $search = trim((string) $request->query('search', ''));
+        $location = trim((string) $request->query('location', ''));
+        $city = $request->query('city');
+
+        return Hotel::with('hotelImages')
+            ->when($search !== '', function ($query) use ($search): void {
+                $query->where(function ($query) use ($search): void {
+                    $query->where('name', 'LIKE', "%{$search}%")
+                        ->orWhere('city', 'LIKE', "%{$search}%")
+                        ->orWhere('address', 'LIKE', "%{$search}%");
+                });
+            })
+            ->when($location !== '', function ($query) use ($location): void {
+                $query->where(function ($query) use ($location): void {
+                    $query->where('city', 'LIKE', "%{$location}%")
+                        ->orWhere('address', 'LIKE', "%{$location}%");
+                });
+            })
+            ->when($city, fn ($query, $city) => $query->where('city', $city))
+            ->orderByDesc('average_rating')
+            ->latest()
+            ->paginate($perPage);
     }
 }

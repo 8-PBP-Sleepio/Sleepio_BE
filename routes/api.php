@@ -19,6 +19,8 @@ Route::prefix('v1')->group(function (): void {
     Route::post('auth/login', [AuthController::class, 'login']);
 
     Route::apiResource('hotels', HotelController::class)->only(['index', 'show']);
+    Route::get('hotels/{hotel}/rooms', [RoomController::class, 'hotelIndex']);
+    Route::get('hotels/{hotel}/rooms/{room}', [RoomController::class, 'hotelShow']);
     Route::apiResource('rooms', RoomController::class)->only(['index', 'show']);
     Route::apiResource('reviews', ReviewController::class)->only(['index', 'show']);
     Route::apiResource('room-types', RoomTypeController::class)->only(['index', 'show']);

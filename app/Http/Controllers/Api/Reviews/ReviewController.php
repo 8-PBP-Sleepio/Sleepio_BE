@@ -45,6 +45,8 @@ class ReviewController extends Controller
                 'comment' => 'nullable|string',
                 'image_urls' => 'nullable|array',
                 'image_urls.*' => 'required|string|max:255',
+                'images' => 'nullable|array',
+                'images.*' => 'required|image|mimes:jpg,jpeg,png,webp|max:2048',
             ]);
 
             $booking = Booking::with('review')->find($validated['booking_id']);
@@ -78,6 +80,9 @@ class ReviewController extends Controller
             }
 
             $data = DB::transaction(function () use ($request, $booking, $validated) {
+                $imageUrls = $validated['image_urls'] ?? [];
+                $imageFiles = $request->file('images', []);
+
                 $review = Review::create([
                     'user_id' => $request->user()->id,
                     'room_id' => $booking->room_id,
@@ -86,8 +91,13 @@ class ReviewController extends Controller
                     'comment' => $validated['comment'] ?? null,
                 ]);
 
-                foreach ($validated['image_urls'] ?? [] as $imageUrl) {
+                foreach ($imageUrls as $imageUrl) {
                     $review->reviewImages()->create(['image_url' => $imageUrl]);
+                }
+
+                foreach ($imageFiles as $imageFile) {
+                    $path = $imageFile->store('uploads/reviews', 'public');
+                    $review->reviewImages()->create(['image_url' => $path]);
                 }
 
                 return $review->load(['user', 'room.hotel', 'booking', 'reviewImages']);
@@ -163,19 +173,27 @@ class ReviewController extends Controller
                 'comment' => 'nullable|string',
                 'image_urls' => 'nullable|array',
                 'image_urls.*' => 'required|string|max:255',
+                'images' => 'nullable|array',
+                'images.*' => 'required|image|mimes:jpg,jpeg,png,webp|max:2048',
             ]);
 
-            $data = DB::transaction(function () use ($data, $validated) {
-                $imageUrls = $validated['image_urls'] ?? null;
+            $data = DB::transaction(function () use ($data, $request, $validated) {
+                $imageUrls = $validated['image_urls'] ?? [];
+                $imageFiles = $request->file('images', []);
                 unset($validated['image_urls']);
 
                 $data->update($validated);
 
-                if (is_array($imageUrls)) {
+                if ($imageUrls !== [] || $imageFiles !== []) {
                     $data->reviewImages()->delete();
 
                     foreach ($imageUrls as $imageUrl) {
                         $data->reviewImages()->create(['image_url' => $imageUrl]);
+                    }
+
+                    foreach ($imageFiles as $imageFile) {
+                        $path = $imageFile->store('uploads/reviews', 'public');
+                        $data->reviewImages()->create(['image_url' => $path]);
                     }
                 }
 

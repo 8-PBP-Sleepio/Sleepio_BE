@@ -89,6 +89,33 @@ Content-Type: application/json
 
 `GET /api/v1/hotels?search=yogyakarta&per_page=10`
 
+Pencarian hotel mencocokkan `name`, `city`, dan `address`, lalu daftar tetap diurutkan dari rating tertinggi ke terendah.
+
+Alternatif pencarian lokasi:
+
+`GET /api/v1/hotels?location=malioboro&per_page=10`
+
+Field `average_rating` pada hotel dihitung dari semua review kamar di hotel tersebut, jadi halaman home bisa langsung memakai endpoint ini untuk daftar rekomendasi/popular.
+
+### List Rooms Per Hotel
+
+`GET /api/v1/hotels/1/rooms`
+
+Alternatif query yang setara:
+
+`GET /api/v1/rooms?hotel_id=1`
+
+### Room Detail
+
+`GET /api/v1/hotels/1/rooms/1`
+
+Room detail response memuat:
+
+- `room_images` untuk carousel foto kamar
+- `facilities` untuk fasilitas kamar
+- `average_rating` untuk rating kamar dari seluruh review
+- `reviews` beserta `review_images` dan `user`
+
 ### Create Hotel
 
 `POST /api/v1/hotels`
@@ -177,6 +204,15 @@ Jika `payment_status` adalah `success`, `paid_at` dan `transaction_id` dibuat ot
 
 `POST /api/v1/reviews`
 
+Headers:
+
+```http
+Authorization: Bearer <access_token>
+Accept: application/json
+```
+
+JSON body dengan foto yang sudah di-upload:
+
 ```json
 {
   "booking_id": 1,
@@ -189,6 +225,18 @@ Jika `payment_status` adalah `success`, `paid_at` dan `transaction_id` dibuat ot
 ```
 
 Review hanya bisa dibuat untuk booking milik user yang statusnya `completed`, dan satu booking hanya boleh punya satu review.
+
+Kalau ingin upload foto review langsung dari galeri atau kamera, pakai `form-data`:
+
+```text
+booking_id: 1
+rating: 5
+comment: Kamarnya bersih dan staff ramah.
+images[]: <file>
+images[]: <file>
+```
+
+Backend akan menyimpan file ke folder `uploads/reviews` dan mengembalikan `review_images` di response.
 
 ### Upload Image
 
