@@ -57,11 +57,25 @@ Accept: application/json
 Content-Type: application/json
 ```
 
+## Google Login Setup
+
+Isi Google OAuth Web Client ID di `.env`:
+
+```env
+GOOGLE_CLIENT_ID=your-web-client-id.apps.googleusercontent.com
+```
+
+Jika ada lebih dari satu client ID:
+
+```env
+GOOGLE_CLIENT_IDS=web-client-id.apps.googleusercontent.com,android-client-id.apps.googleusercontent.com
+```
+
 ## Postman Payload Examples
 
 ### Register
 
-`POST /api/v1/auth/register`
+`POST /api/auth/register`
 
 ```json
 {
@@ -75,19 +89,68 @@ Content-Type: application/json
 
 ### Login
 
-`POST /api/v1/auth/login`
+`POST /api/auth/login`
 
 ```json
 {
   "email": "test@example.com",
-  "password": "password",
+  "password": "password123",
   "device_name": "flutter-android"
 }
 ```
 
+### Google Login
+
+`POST /api/auth/google`
+
+Kirim `id_token` dari Google Sign-In frontend.
+
+```json
+{
+  "id_token": "GOOGLE_ID_TOKEN",
+  "device_name": "flutter-android"
+}
+```
+
+Response berhasil sama seperti login biasa: mengembalikan `token_type`, `access_token`, dan `user`.
+
+### Get Profile
+
+`GET /api/profile`
+
+Butuh header `Authorization: Bearer <access_token>`.
+
+### Update Profile
+
+`PATCH /api/profile`
+
+Kirim field yang ingin diubah saja.
+
+```json
+{
+  "name": "Jane",
+  "email": "jane123@gmail.com",
+  "phone": "081234567890",
+  "profile_photo": "uploads/profiles/jane.jpg",
+  "password": "password123"
+}
+```
+
+Jika frontend memakai konfirmasi password, kirim juga `password_confirmation`. Field `password` boleh dikosongkan bila tidak ingin mengganti password.
+
+### Update Profile Photo
+
+`POST /api/profile/photo`
+
+Form-data:
+
+```text
+image: <file jpg/jpeg/png/webp max 2MB>
+```
+
 ### Search Hotels
 
-`GET /api/v1/hotels?search=yogyakarta&per_page=10`
+`GET /api/hotels?search=yogyakarta&per_page=10`
 
 Pencarian hotel mencocokkan `name`, `city`, dan `address`, lalu daftar tetap diurutkan dari rating tertinggi ke terendah.
 
@@ -118,7 +181,7 @@ Room detail response memuat:
 
 ### Create Hotel
 
-`POST /api/v1/hotels`
+`POST /api/hotels`
 
 ```json
 {
@@ -138,7 +201,7 @@ Room detail response memuat:
 
 ### Create Room
 
-`POST /api/v1/rooms`
+`POST /api/rooms`
 
 ```json
 {
@@ -161,7 +224,7 @@ Room detail response memuat:
 
 ### Create Booking
 
-`POST /api/v1/bookings`
+`POST /api/bookings`
 
 ```json
 {
@@ -187,7 +250,7 @@ Business logic:
 
 ### Create Payment
 
-`POST /api/v1/payments`
+`POST /api/payments`
 
 ```json
 {
@@ -202,7 +265,7 @@ Jika `payment_status` adalah `success`, `paid_at` dan `transaction_id` dibuat ot
 
 ### Create Review
 
-`POST /api/v1/reviews`
+`POST /api/reviews`
 
 Headers:
 
@@ -240,7 +303,7 @@ Backend akan menyimpan file ke folder `uploads/reviews` dan mengembalikan `revie
 
 ### Upload Image
 
-`POST /api/v1/uploads/images`
+`POST /api/uploads/images`
 
 Form-data:
 

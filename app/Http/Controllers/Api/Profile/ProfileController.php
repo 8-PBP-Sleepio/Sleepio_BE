@@ -4,6 +4,8 @@ namespace App\Http\Controllers\Api\Profile;
 
 use App\Http\Controllers\Controller;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Storage;
+use Illuminate\Support\Str;
 use Illuminate\Validation\Rule;
 use Illuminate\Validation\Rules\Password;
 use Illuminate\Validation\ValidationException;
@@ -16,7 +18,7 @@ class ProfileController extends Controller
             return response()->json([
                 'status' => true,
                 'message' => 'Get successful',
-                'data' => $request->user(),
+                'data' => $this->profileData($request->user()),
             ], 200);
         } catch (\Exception $e) {
             return response()->json([
@@ -30,27 +32,45 @@ class ProfileController extends Controller
     public function update(Request $request)
     {
         try {
-            $data = $request->user();
+            $user = $request->user();
+            $passwordRules = ['sometimes', 'nullable', Password::min(6)];
 
-            $validated = $request->validate([
-                'name' => 'required|string|max:255',
-                'email' => ['required', 'email', 'max:255', Rule::unique('users', 'email')->ignore($data->id)],
-                'password' => ['nullable', 'confirmed', Password::min(8)],
-                'phone' => 'nullable|string|max:30',
-                'profile_photo' => 'nullable|string|max:255',
-                'google_id' => 'nullable|string|max:255',
-            ]);
+            if ($request->has('password_confirmation')) {
+                $passwordRules[] = 'confirmed';
+            }
 
-            if (empty($validated['password'])) {
+            $validated = $request->validate(
+                [
+                    'name' => ['sometimes', 'required', 'string', 'max:255'],
+                    'email' => ['sometimes', 'required', 'email', 'max:255', Rule::unique('users', 'email')->ignore($user->id)],
+                    'phone' => ['sometimes', 'nullable', 'string', 'max:30'],
+                    'profile_photo' => ['sometimes', 'nullable', 'string', 'max:2048'],
+                    'password' => $passwordRules,
+                ],
+                [
+                    'email.email' => 'Please provide a valid email address (e.g., name@domain.com).',
+                    'email.unique' => 'Email already registered',
+                ],
+            );
+
+            if (array_key_exists('password', $validated) && $this->blankPassword($validated['password'])) {
                 unset($validated['password']);
             }
 
-            $data->update($validated);
+            if ($validated === []) {
+                return response()->json([
+                    'status' => true,
+                    'message' => 'No profile changes submitted',
+                    'data' => $this->profileData($user),
+                ], 200);
+            }
+
+            $user->update($validated);
 
             return response()->json([
                 'status' => true,
-                'message' => 'Update successful',
-                'data' => $data->refresh(),
+                'message' => 'Profile updated successfully',
+                'data' => $this->profileData($user->refresh()),
             ], 200);
         } catch (ValidationException $e) {
             return response()->json([
@@ -65,5 +85,77 @@ class ProfileController extends Controller
                 'error' => $e->getMessage(),
             ], 400);
         }
+    }
+
+    public function updatePhoto(Request $request)
+    {
+        try {
+            $validated = $request->validate([
+                'image' => 'required|image|mimes:jpg,jpeg,png,webp|max:2048',
+            ]);
+
+            $path = $validated['image']->store('uploads/profiles', 'public');
+            $user = $request->user();
+            $user->update([
+                'profile_photo' => $path,
+            ]);
+
+            return response()->json([
+                'status' => true,
+                'message' => 'Profile photo updated successfully',
+                'data' => $this->profileData($user->refresh()),
+            ], 201);
+        } catch (ValidationException $e) {
+            return response()->json([
+                'status' => false,
+                'message' => 'Validation failed',
+                'errors' => $e->errors(),
+            ], 422);
+        } catch (\Exception $e) {
+            return response()->json([
+                'status' => false,
+                'message' => 'Something went wrong',
+                'error' => $e->getMessage(),
+            ], 400);
+        }
+    }
+
+    private function profileData($user): array
+    {
+        return [
+            'id' => $user->id,
+            'name' => $user->name,
+            'email' => $user->email,
+            'phone' => $user->phone,
+            'profile_photo' => $user->profile_photo,
+            'profile_photo_url' => $this->profilePhotoUrl($user->profile_photo),
+            'google_id' => $user->google_id,
+            'created_at' => $user->created_at,
+            'updated_at' => $user->updated_at,
+        ];
+    }
+
+    private function profilePhotoUrl(?string $profilePhoto): ?string
+    {
+        if (! $profilePhoto) {
+            return null;
+        }
+
+        if (Str::startsWith($profilePhoto, ['http://', 'https://', '/storage/'])) {
+            return $profilePhoto;
+        }
+
+        return Storage::disk('public')->url($profilePhoto);
+    }
+
+    private function blankPassword(mixed $password): bool
+    {
+        if (! is_string($password)) {
+            return true;
+        }
+
+        $password = trim($password);
+
+        return $password === '' || preg_match('/^\*+$/', $password) === 1;
     }
 }

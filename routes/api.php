@@ -14,9 +14,9 @@ use App\Http\Controllers\Api\Rooms\RoomController;
 use App\Http\Controllers\Api\Uploads\UploadController;
 use Illuminate\Support\Facades\Route;
 
-Route::prefix('v1')->group(function (): void {
-    Route::post('auth/register', [AuthController::class, 'register']);
-    Route::post('auth/login', [AuthController::class, 'login']);
+Route::post('auth/register', [AuthController::class, 'register']);
+Route::post('auth/login', [AuthController::class, 'login']);
+Route::post('auth/google', [AuthController::class, 'google']);
 
     Route::apiResource('hotels', HotelController::class)->only(['index', 'show']);
     Route::get('hotels/{hotel}/rooms', [RoomController::class, 'hotelIndex']);
@@ -27,25 +27,34 @@ Route::prefix('v1')->group(function (): void {
     Route::apiResource('facilities', FacilityController::class)->only(['index', 'show']);
     Route::apiResource('addons', AddonController::class)->only(['index', 'show']);
 
-    Route::middleware('auth:sanctum')->group(function (): void {
-        Route::get('auth/me', [AuthController::class, 'me']);
-        Route::post('auth/logout', [AuthController::class, 'logout']);
+Route::apiResource('hotels', HotelController::class)->only(['index', 'show']);
+Route::apiResource('rooms', RoomController::class)->only(['index', 'show']);
+Route::apiResource('reviews', ReviewController::class)->only(['index', 'show']);
+Route::apiResource('room-types', RoomTypeController::class)->only(['index', 'show']);
+Route::apiResource('facilities', FacilityController::class)->only(['index', 'show']);
+Route::apiResource('addons', AddonController::class)->only(['index', 'show']);
 
-        Route::get('profile', [ProfileController::class, 'show']);
-        Route::put('profile', [ProfileController::class, 'update']);
-        Route::patch('profile', [ProfileController::class, 'update']);
+Route::middleware('auth:sanctum')->group(function (): void {
+    Route::get('auth/me', [AuthController::class, 'me']);
+    Route::post('auth/logout', [AuthController::class, 'logout']);
 
-        Route::post('uploads/images', [UploadController::class, 'image']);
+    Route::get('profile', [ProfileController::class, 'show']);
+    Route::put('profile', [ProfileController::class, 'update']);
+    Route::patch('profile', [ProfileController::class, 'update']);
+    Route::post('profile/photo', [ProfileController::class, 'updatePhoto']);
 
-        Route::apiResource('hotels', HotelController::class)->only(['store', 'update', 'destroy']);
-        Route::apiResource('rooms', RoomController::class)->only(['store', 'update', 'destroy']);
-        Route::apiResource('room-types', RoomTypeController::class)->only(['store', 'update', 'destroy']);
-        Route::apiResource('facilities', FacilityController::class)->only(['store', 'update', 'destroy']);
-        Route::apiResource('addons', AddonController::class)->only(['store', 'update', 'destroy']);
+    Route::post('uploads/images', [UploadController::class, 'image']);
 
-        Route::apiResource('bookings', BookingController::class);
-        Route::apiResource('payments', PaymentController::class);
-        Route::apiResource('reviews', ReviewController::class)->only(['store', 'update', 'destroy']);
-        Route::apiResource('notifications', NotificationController::class);
-    });
+    Route::apiResource('hotels', HotelController::class)->only(['store', 'update', 'destroy']);
+    Route::apiResource('rooms', RoomController::class)->only(['store', 'update', 'destroy']);
+    Route::apiResource('room-types', RoomTypeController::class)->only(['store', 'update', 'destroy']);
+    Route::apiResource('facilities', FacilityController::class)->only(['store', 'update', 'destroy']);
+    Route::apiResource('addons', AddonController::class)->only(['store', 'update', 'destroy']);
+
+    Route::get('bookings/{booking}/receipt', [BookingController::class, 'receipt'])
+        ->name('bookings.receipt');
+    Route::apiResource('bookings', BookingController::class);
+    Route::apiResource('payments', PaymentController::class);
+    Route::apiResource('reviews', ReviewController::class)->only(['store', 'update', 'destroy']);
+    Route::apiResource('notifications', NotificationController::class);
 });
