@@ -41,8 +41,14 @@ class ReviewSystemTest extends TestCase
             'rating' => 5,
             'comment' => 'Kamarnya bersih dan nyaman.',
             'images' => [
-                UploadedFile::fake()->image('review-1.jpg'),
-                UploadedFile::fake()->image('review-2.png'),
+                UploadedFile::fake()->createWithContent(
+                    'review-1.png',
+                    base64_decode('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+/p9sAAAAASUVORK5CYII=')
+                ),
+                UploadedFile::fake()->createWithContent(
+                    'review-2.png',
+                    base64_decode('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+/p9sAAAAASUVORK5CYII=')
+                ),
             ],
         ]);
 

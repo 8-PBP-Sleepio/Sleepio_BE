@@ -23,7 +23,7 @@ class RoomController extends Controller
                 'status' => true,
                 'message' => 'Get successful',
                 'data' => $data,
-            ], 200);
+            ], 200, [], JSON_PRESERVE_ZERO_FRACTION);
         } catch (\Exception $e) {
             return response()->json([
                 'status' => false,
@@ -42,7 +42,7 @@ class RoomController extends Controller
                 'status' => true,
                 'message' => 'Get successful',
                 'data' => $data,
-            ], 200);
+            ], 200, [], JSON_PRESERVE_ZERO_FRACTION);
         } catch (\Exception $e) {
             return response()->json([
                 'status' => false,
@@ -132,7 +132,7 @@ class RoomController extends Controller
                 'status' => true,
                 'message' => 'Get successful',
                 'data' => $data,
-            ], 200);
+            ], 200, [], JSON_PRESERVE_ZERO_FRACTION);
         } catch (\Exception $e) {
             return response()->json([
                 'status' => false,
@@ -158,7 +158,7 @@ class RoomController extends Controller
                 'status' => true,
                 'message' => 'Get successful',
                 'data' => $room,
-            ], 200);
+            ], 200, [], JSON_PRESERVE_ZERO_FRACTION);
         } catch (\Exception $e) {
             return response()->json([
                 'status' => false,
@@ -317,6 +317,7 @@ class RoomController extends Controller
             'line' => $e->getLine(),
         ], 500);
     }
+}
 
     private function paginateRooms(Request $request, ?int $hotelId = null)
     {
@@ -354,5 +355,3 @@ class RoomController extends Controller
         ];
     }
 }
-}
-

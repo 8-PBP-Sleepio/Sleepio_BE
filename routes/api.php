@@ -18,21 +18,20 @@ Route::post('auth/register', [AuthController::class, 'register']);
 Route::post('auth/login', [AuthController::class, 'login']);
 Route::post('auth/google', [AuthController::class, 'google']);
 
+$publicCatalogRoutes = function (): void {
     Route::apiResource('hotels', HotelController::class)->only(['index', 'show']);
-    Route::get('hotels/{hotel}/rooms', [RoomController::class, 'hotelIndex']);
-    Route::get('hotels/{hotel}/rooms/{room}', [RoomController::class, 'hotelShow']);
+    Route::get('hotels/{hotel}/rooms', [RoomController::class, 'hotelIndex'])->name('hotels.rooms.index');
+    Route::get('hotels/{hotel}/rooms/{room}', [RoomController::class, 'hotelShow'])->name('hotels.rooms.show');
     Route::apiResource('rooms', RoomController::class)->only(['index', 'show']);
     Route::apiResource('reviews', ReviewController::class)->only(['index', 'show']);
     Route::apiResource('room-types', RoomTypeController::class)->only(['index', 'show']);
     Route::apiResource('facilities', FacilityController::class)->only(['index', 'show']);
     Route::apiResource('addons', AddonController::class)->only(['index', 'show']);
+};
 
-Route::apiResource('hotels', HotelController::class)->only(['index', 'show']);
-Route::apiResource('rooms', RoomController::class)->only(['index', 'show']);
-Route::apiResource('reviews', ReviewController::class)->only(['index', 'show']);
-Route::apiResource('room-types', RoomTypeController::class)->only(['index', 'show']);
-Route::apiResource('facilities', FacilityController::class)->only(['index', 'show']);
-Route::apiResource('addons', AddonController::class)->only(['index', 'show']);
+$publicCatalogRoutes();
+
+Route::prefix('v1')->as('v1.')->group($publicCatalogRoutes);
 
 Route::middleware('auth:sanctum')->group(function (): void {
     Route::get('auth/me', [AuthController::class, 'me']);
@@ -57,4 +56,8 @@ Route::middleware('auth:sanctum')->group(function (): void {
     Route::apiResource('payments', PaymentController::class);
     Route::apiResource('reviews', ReviewController::class)->only(['store', 'update', 'destroy']);
     Route::apiResource('notifications', NotificationController::class);
+});
+
+Route::prefix('v1')->as('v1.')->middleware('auth:sanctum')->group(function (): void {
+    Route::apiResource('reviews', ReviewController::class)->only(['store', 'update', 'destroy']);
 });

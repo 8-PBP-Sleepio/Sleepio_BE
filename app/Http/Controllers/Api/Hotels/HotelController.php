@@ -22,7 +22,7 @@ class HotelController extends Controller
                 'status' => true,
                 'message' => 'Get successful',
                 'data' => $data,
-            ], 200);
+            ], 200, [], JSON_PRESERVE_ZERO_FRACTION);
         } catch (\Exception $e) {
             return response()->json([
                 'status' => false,
@@ -127,7 +127,7 @@ class HotelController extends Controller
                 'rating_distribution' => $distribution,
                 'recent_reviews' => $recentReviews,
                 'total_reviews' => $totalReviews,
-            ], 200);
+            ], 200, [], JSON_PRESERVE_ZERO_FRACTION);
         } catch (\Exception $e) {
             return response()->json([
                 'status' => false,

@@ -33,7 +33,7 @@ class Room extends Model
             'price_per_night' => 'decimal:2',
             'total_room' => 'integer',
             'available_room' => 'integer',
-            'average_rating' => 'decimal:2',
+            'average_rating' => 'float',
         ];
     }
 
