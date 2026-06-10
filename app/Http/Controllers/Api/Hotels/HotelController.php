@@ -4,6 +4,7 @@ namespace App\Http\Controllers\Api\Hotels;
 
 use App\Http\Controllers\Controller;
 use App\Models\Hotel;
+use App\Models\Review;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
@@ -87,6 +88,8 @@ class HotelController extends Controller
                 'rooms.roomType',
                 'rooms.roomImages',
                 'rooms.facilities',
+                'rooms.reviews.user',
+                'rooms.reviews.reviewImages',
             ])->find($id);
 
             if (! $data) {
@@ -96,10 +99,34 @@ class HotelController extends Controller
                 ], 404);
             }
 
+            $ratingDistribution = Review::whereHas('room', fn ($q) => $q->where('hotel_id', $id))
+                ->select('rating', DB::raw('count(*) as total'))
+                ->groupBy('rating')
+                ->orderByDesc('rating')
+                ->get()
+                ->keyBy('rating')
+                ->map(fn ($item) => $item->total);
+
+            $distribution = [];
+            for ($i = 5; $i >= 1; $i--) {
+                $distribution[$i] = $ratingDistribution->get($i, 0);
+            }
+
+            $recentReviews = Review::with(['user', 'reviewImages'])
+                ->whereHas('room', fn ($q) => $q->where('hotel_id', $id))
+                ->latest()
+                ->limit(3)
+                ->get();
+
+            $totalReviews = Review::whereHas('room', fn ($q) => $q->where('hotel_id', $id))->count();
+
             return response()->json([
                 'status' => true,
                 'message' => 'Get successful',
                 'data' => $data,
+                'rating_distribution' => $distribution,
+                'recent_reviews' => $recentReviews,
+                'total_reviews' => $totalReviews,
             ], 200);
         } catch (\Exception $e) {
             return response()->json([
