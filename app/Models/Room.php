@@ -49,7 +49,7 @@ class Room extends Model
 
     public function roomImages(): HasMany
     {
-        return $this->hasMany(RoomImage::class);
+        return $this->hasMany(RoomImage::class)->orderBy('id');
     }
 
     public function bookings(): HasMany
@@ -59,7 +59,7 @@ class Room extends Model
 
     public function reviews(): HasMany
     {
-        return $this->hasMany(Review::class);
+        return $this->hasMany(Review::class)->latest();
     }
 
     public function facilities(): BelongsToMany

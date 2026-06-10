@@ -52,7 +52,7 @@ class Review extends Model
 
     public function reviewImages(): HasMany
     {
-        return $this->hasMany(ReviewImage::class);
+        return $this->hasMany(ReviewImage::class)->orderBy('id');
     }
 
     public function refreshAverages(): void

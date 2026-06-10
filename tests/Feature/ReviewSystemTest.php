@@ -1,0 +1,96 @@
+<?php
+
+namespace Tests\Feature;
+
+use App\Models\Booking;
+use App\Models\Hotel;
+use App\Models\Review;
+use App\Models\Room;
+use App\Models\RoomType;
+use App\Models\User;
+use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Http\UploadedFile;
+use Illuminate\Support\Facades\Storage;
+use Tests\TestCase;
+
+class ReviewSystemTest extends TestCase
+{
+    use RefreshDatabase;
+
+    public function test_user_can_create_review_with_uploaded_photos_for_completed_booking(): void
+    {
+        Storage::fake('public');
+
+        $user = User::factory()->create();
+        $hotel = Hotel::factory()->create();
+        $roomType = RoomType::factory()->create();
+
+        $room = Room::factory()->create([
+            'hotel_id' => $hotel->id,
+            'room_type_id' => $roomType->id,
+        ]);
+
+        $booking = Booking::factory()->create([
+            'user_id' => $user->id,
+            'room_id' => $room->id,
+            'status' => Booking::STATUS_COMPLETED,
+        ]);
+
+        $response = $this->actingAs($user, 'sanctum')->post('/api/v1/reviews', [
+            'booking_id' => $booking->id,
+            'rating' => 5,
+            'comment' => 'Kamarnya bersih dan nyaman.',
+            'images' => [
+                UploadedFile::fake()->image('review-1.jpg'),
+                UploadedFile::fake()->image('review-2.png'),
+            ],
+        ]);
+
+        $response->assertCreated()
+            ->assertJsonPath('status', true)
+            ->assertJsonPath('data.booking_id', $booking->id)
+            ->assertJsonPath('data.rating', 5)
+            ->assertJsonPath('data.comment', 'Kamarnya bersih dan nyaman.')
+            ->assertJsonCount(2, 'data.review_images');
+
+        $this->assertDatabaseHas('reviews', [
+            'booking_id' => $booking->id,
+            'room_id' => $room->id,
+            'user_id' => $user->id,
+            'rating' => 5,
+        ]);
+
+        foreach ($response->json('data.review_images', []) as $reviewImage) {
+            $this->assertTrue(Storage::disk('public')->exists($reviewImage['image_url']));
+        }
+    }
+
+    public function test_user_cannot_review_booking_that_belongs_to_other_user(): void
+    {
+        $owner = User::factory()->create();
+        $intruder = User::factory()->create();
+        $hotel = Hotel::factory()->create();
+        $roomType = RoomType::factory()->create();
+
+        $room = Room::factory()->create([
+            'hotel_id' => $hotel->id,
+            'room_type_id' => $roomType->id,
+        ]);
+
+        $booking = Booking::factory()->create([
+            'user_id' => $owner->id,
+            'room_id' => $room->id,
+            'status' => Booking::STATUS_COMPLETED,
+        ]);
+
+        $response = $this->actingAs($intruder, 'sanctum')->postJson('/api/v1/reviews', [
+            'booking_id' => $booking->id,
+            'rating' => 4,
+            'comment' => 'Coba review booking orang lain.',
+        ]);
+
+        $response->assertStatus(403)
+            ->assertJsonPath('status', false)
+            ->assertJsonPath('message', 'Forbidden');
+    }
+}

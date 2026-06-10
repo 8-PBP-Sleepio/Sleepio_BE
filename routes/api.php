@@ -18,6 +18,15 @@ Route::post('auth/register', [AuthController::class, 'register']);
 Route::post('auth/login', [AuthController::class, 'login']);
 Route::post('auth/google', [AuthController::class, 'google']);
 
+    Route::apiResource('hotels', HotelController::class)->only(['index', 'show']);
+    Route::get('hotels/{hotel}/rooms', [RoomController::class, 'hotelIndex']);
+    Route::get('hotels/{hotel}/rooms/{room}', [RoomController::class, 'hotelShow']);
+    Route::apiResource('rooms', RoomController::class)->only(['index', 'show']);
+    Route::apiResource('reviews', ReviewController::class)->only(['index', 'show']);
+    Route::apiResource('room-types', RoomTypeController::class)->only(['index', 'show']);
+    Route::apiResource('facilities', FacilityController::class)->only(['index', 'show']);
+    Route::apiResource('addons', AddonController::class)->only(['index', 'show']);
+
 Route::apiResource('hotels', HotelController::class)->only(['index', 'show']);
 Route::apiResource('rooms', RoomController::class)->only(['index', 'show']);
 Route::apiResource('reviews', ReviewController::class)->only(['index', 'show']);
