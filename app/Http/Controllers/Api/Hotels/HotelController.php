@@ -229,10 +229,12 @@ class HotelController extends Controller
     private function paginateHotels(Request $request, int $perPage)
     {
         $search = trim((string) $request->query('search', ''));
-        $location = trim((string) $request->query('location', ''));
         $city = $request->query('city');
 
-        return Hotel::with('hotelImages')
+        $lat = $request->query('lat');
+        $lng = $request->query('lng');
+
+        $query = Hotel::with('hotelImages')
             ->when($search !== '', function ($query) use ($search): void {
                 $query->where(function ($query) use ($search): void {
                     $query->where('name', 'LIKE', "%{$search}%")
@@ -240,15 +242,16 @@ class HotelController extends Controller
                         ->orWhere('address', 'LIKE', "%{$search}%");
                 });
             })
-            ->when($location !== '', function ($query) use ($location): void {
-                $query->where(function ($query) use ($location): void {
-                    $query->where('city', 'LIKE', "%{$location}%")
-                        ->orWhere('address', 'LIKE', "%{$location}%");
-                });
-            })
-            ->when($city, fn ($query, $city) => $query->where('city', $city))
-            ->orderByDesc('average_rating')
-            ->latest()
-            ->paginate($perPage);
+            ->when($city, fn ($query, $city) => $query->where('city', $city));
+
+        if ($lat && $lng) {
+            $query->selectRaw('*, ( 6371 * acos( cos( radians(?) ) * cos( radians( latitude ) ) * cos( radians( longitude ) - radians(?) ) + sin( radians(?) ) * sin( radians( latitude ) ) ) ) AS distance', [$lat, $lng, $lat])
+                  ->having('distance', '<', 50)
+                  ->orderBy('distance');
+        } else {
+            $query->orderByDesc('average_rating');
+        }
+
+        return $query->latest()->paginate($perPage);
     }
 }
