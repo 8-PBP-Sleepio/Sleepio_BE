@@ -17,8 +17,9 @@ class LoginUserSeeder extends Seeder
         return User::updateOrCreate(
             ['email' => 'test@example.com'],
             [
-                'name' => 'Test User',
+                'name' => 'Demo User',
                 'password' => 'password123',
+                'phone' => '081234567890',
             ],
         );
     }
