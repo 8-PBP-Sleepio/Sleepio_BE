@@ -71,6 +71,42 @@ class ReviewSystemTest extends TestCase
         }
     }
 
+    public function test_user_can_create_review_for_paid_booking(): void
+    {
+        $user = User::factory()->create();
+        $hotel = Hotel::factory()->create();
+        $roomType = RoomType::factory()->create();
+
+        $room = Room::factory()->create([
+            'hotel_id' => $hotel->id,
+            'room_type_id' => $roomType->id,
+        ]);
+
+        $booking = Booking::factory()->create([
+            'user_id' => $user->id,
+            'room_id' => $room->id,
+            'status' => Booking::STATUS_PAID,
+        ]);
+
+        $response = $this->actingAs($user, 'sanctum')->postJson('/api/v1/reviews', [
+            'booking_id' => $booking->id,
+            'rating' => 4,
+            'comment' => 'Booking sudah dibayar dan bisa direview.',
+        ]);
+
+        $response->assertCreated()
+            ->assertJsonPath('status', true)
+            ->assertJsonPath('data.booking_id', $booking->id)
+            ->assertJsonPath('data.rating', 4);
+
+        $this->assertDatabaseHas('reviews', [
+            'booking_id' => $booking->id,
+            'room_id' => $room->id,
+            'user_id' => $user->id,
+            'rating' => 4,
+        ]);
+    }
+
     public function test_user_cannot_review_booking_that_belongs_to_other_user(): void
     {
         $owner = User::factory()->create();
@@ -98,5 +134,50 @@ class ReviewSystemTest extends TestCase
         $response->assertStatus(403)
             ->assertJsonPath('status', false)
             ->assertJsonPath('message', 'Forbidden');
+    }
+
+    public function test_authenticated_user_can_like_and_comment_on_review(): void
+    {
+        $user = User::factory()->create();
+        $reviewer = User::factory()->create();
+        $hotel = Hotel::factory()->create();
+        $roomType = RoomType::factory()->create();
+
+        $room = Room::factory()->create([
+            'hotel_id' => $hotel->id,
+            'room_type_id' => $roomType->id,
+        ]);
+
+        $booking = Booking::factory()->create([
+            'user_id' => $reviewer->id,
+            'room_id' => $room->id,
+            'status' => Booking::STATUS_COMPLETED,
+        ]);
+
+        $review = Review::factory()->create([
+            'user_id' => $reviewer->id,
+            'room_id' => $room->id,
+            'booking_id' => $booking->id,
+            'rating' => 5,
+            'comment' => 'Mantap.',
+        ]);
+
+        $this
+            ->actingAs($user, 'sanctum')
+            ->postJson("/api/reviews/{$review->id}/like")
+            ->assertOk()
+            ->assertJsonPath('status', true)
+            ->assertJsonPath('data.likes_count', 1)
+            ->assertJsonPath('data.is_liked', true);
+
+        $this
+            ->actingAs($user, 'sanctum')
+            ->postJson("/api/reviews/{$review->id}/comments", [
+                'comment' => 'Helpful review.',
+            ])
+            ->assertCreated()
+            ->assertJsonPath('status', true)
+            ->assertJsonPath('data.comments_count', 1)
+            ->assertJsonPath('data.comments.0.comment', 'Helpful review.');
     }
 }

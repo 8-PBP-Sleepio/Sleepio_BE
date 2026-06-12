@@ -55,6 +55,16 @@ class Review extends Model
         return $this->hasMany(ReviewImage::class)->orderBy('id');
     }
 
+    public function reviewLikes(): HasMany
+    {
+        return $this->hasMany(ReviewLike::class);
+    }
+
+    public function reviewComments(): HasMany
+    {
+        return $this->hasMany(ReviewComment::class)->latest();
+    }
+
     public function refreshAverages(): void
     {
         $room = $this->room()->withTrashed()->first();

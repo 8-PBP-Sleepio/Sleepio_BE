@@ -5,6 +5,7 @@ namespace App\Http\Controllers\Api\Hotels;
 use App\Http\Controllers\Controller;
 use App\Models\Hotel;
 use App\Models\Review;
+use App\Models\Wishlist;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
@@ -80,7 +81,7 @@ class HotelController extends Controller
         }
     }
 
-    public function show($id)
+    public function show(Request $request, $id)
     {
         try {
             $data = Hotel::with([
@@ -98,6 +99,8 @@ class HotelController extends Controller
                     'message' => 'Data not found',
                 ], 404);
             }
+
+            $this->appendWishlistState(collect([$data]), $this->authenticatedUserId());
 
             $ratingDistribution = Review::whereHas('room', fn ($q) => $q->where('hotel_id', $id))
                 ->select('rating', DB::raw('count(*) as total'))
@@ -252,6 +255,32 @@ class HotelController extends Controller
             $query->orderByDesc('average_rating');
         }
 
-        return $query->latest()->paginate($perPage);
+        $data = $query->latest()->paginate($perPage);
+        $this->appendWishlistState($data->getCollection(), $this->authenticatedUserId());
+
+        return $data;
+    }
+
+    private function authenticatedUserId(): ?int
+    {
+        return auth('sanctum')->id();
+    }
+
+    private function appendWishlistState($hotels, ?int $userId): void
+    {
+        $wishlistHotelIds = [];
+
+        if ($userId && $hotels->isNotEmpty()) {
+            $wishlistHotelIds = Wishlist::where('user_id', $userId)
+                ->whereIn('hotel_id', $hotels->pluck('id'))
+                ->pluck('hotel_id')
+                ->all();
+        }
+
+        $wishlistLookup = array_flip($wishlistHotelIds);
+
+        $hotels->each(function (Hotel $hotel) use ($wishlistLookup): void {
+            $hotel->setAttribute('is_wishlisted', isset($wishlistLookup[$hotel->id]));
+        });
     }
 }

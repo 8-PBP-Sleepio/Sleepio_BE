@@ -5,6 +5,8 @@ namespace App\Http\Controllers\Api\Reviews;
 use App\Http\Controllers\Controller;
 use App\Models\Booking;
 use App\Models\Review;
+use App\Models\ReviewComment;
+use App\Models\ReviewLike;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
@@ -19,7 +21,11 @@ class ReviewController extends Controller
             $roomId = $request->query('room_id');
             $hotelId = $request->query('hotel_id');
 
-            $query = Review::with(['user', 'room.hotel', 'reviewImages'])
+            $query = Review::with($this->reviewRelations())
+                ->withCount([
+                    'reviewLikes as likes_count',
+                    'reviewComments as comments_count',
+                ])
                 ->when($roomId, fn ($q, $id) => $q->where('room_id', $id))
                 ->when($hotelId, fn ($q, $id) => $q->whereHas('room', fn ($r) => $r->where('hotel_id', $id)));
 
@@ -36,6 +42,7 @@ class ReviewController extends Controller
             }
 
             $reviews = $query->paginate($perPage);
+            $this->appendInteractionState($reviews->getCollection(), $this->authenticatedUserId());
 
             // Rating distribution (untuk bar chart bintang 1-5)
             $ratingDistribution = null;
@@ -103,10 +110,10 @@ class ReviewController extends Controller
                 ], 403);
             }
 
-            if ($booking->status !== Booking::STATUS_COMPLETED) {
+            if (! in_array($booking->status, [Booking::STATUS_PAID, Booking::STATUS_COMPLETED], true)) {
                 return response()->json([
                     'status' => false,
-                    'message' => 'Only completed bookings can be reviewed',
+                    'message' => 'Only paid or completed bookings can be reviewed',
                 ], 422);
             }
 
@@ -138,7 +145,7 @@ class ReviewController extends Controller
                     $review->reviewImages()->create(['image_url' => $path]);
                 }
 
-                return $review->load(['user', 'room.hotel', 'booking', 'reviewImages']);
+                return $this->reviewPayload($review, $request->user()->id);
             });
 
             return response()->json([
@@ -164,7 +171,12 @@ class ReviewController extends Controller
     public function show($id)
     {
         try {
-            $data = Review::with(['user', 'room.hotel', 'booking', 'reviewImages'])->find($id);
+            $data = Review::with($this->reviewRelations(includeBooking: true))
+                ->withCount([
+                    'reviewLikes as likes_count',
+                    'reviewComments as comments_count',
+                ])
+                ->find($id);
 
             if (! $data) {
                 return response()->json([
@@ -176,7 +188,7 @@ class ReviewController extends Controller
             return response()->json([
                 'status' => true,
                 'message' => 'Get successful',
-                'data' => $data,
+                'data' => $this->reviewPayload($data, $this->authenticatedUserId()),
             ], 200);
         } catch (\Exception $e) {
             return response()->json([
@@ -235,7 +247,7 @@ class ReviewController extends Controller
                     }
                 }
 
-                return $data->refresh()->load(['user', 'room.hotel', 'booking', 'reviewImages']);
+                return $this->reviewPayload($data, $request->user()->id);
             });
 
             return response()->json([
@@ -291,5 +303,119 @@ class ReviewController extends Controller
                 'error' => $e->getMessage(),
             ], 400);
         }
+    }
+
+    public function like(Request $request, Review $review)
+    {
+        try {
+            $existing = ReviewLike::where('review_id', $review->id)
+                ->where('user_id', $request->user()->id)
+                ->first();
+
+            if ($existing) {
+                $existing->delete();
+                $message = 'Review unliked';
+            } else {
+                ReviewLike::create([
+                    'review_id' => $review->id,
+                    'user_id' => $request->user()->id,
+                ]);
+                $message = 'Review liked';
+            }
+
+            return response()->json([
+                'status' => true,
+                'message' => $message,
+                'data' => $this->reviewPayload($review, $request->user()->id),
+            ], 200);
+        } catch (\Exception $e) {
+            return response()->json([
+                'status' => false,
+                'message' => 'Something went wrong',
+                'error' => $e->getMessage(),
+            ], 400);
+        }
+    }
+
+    public function comment(Request $request, Review $review)
+    {
+        try {
+            $validated = $request->validate([
+                'comment' => 'required|string|max:1000',
+            ]);
+
+            ReviewComment::create([
+                'review_id' => $review->id,
+                'user_id' => $request->user()->id,
+                'comment' => $validated['comment'],
+                'is_management' => false,
+            ]);
+
+            return response()->json([
+                'status' => true,
+                'message' => 'Comment added',
+                'data' => $this->reviewPayload($review, $request->user()->id),
+            ], 201);
+        } catch (ValidationException $e) {
+            return response()->json([
+                'status' => false,
+                'message' => 'Validation failed',
+                'errors' => $e->errors(),
+            ], 422);
+        } catch (\Exception $e) {
+            return response()->json([
+                'status' => false,
+                'message' => 'Something went wrong',
+                'error' => $e->getMessage(),
+            ], 400);
+        }
+    }
+
+    private function reviewRelations(bool $includeBooking = false): array
+    {
+        $relations = ['user', 'room.hotel', 'reviewImages', 'reviewComments.user'];
+
+        if ($includeBooking) {
+            $relations[] = 'booking';
+        }
+
+        return $relations;
+    }
+
+    private function authenticatedUserId(): ?int
+    {
+        return auth('sanctum')->id();
+    }
+
+    private function reviewPayload(Review $review, ?int $userId): Review
+    {
+        $review->load($this->reviewRelations(includeBooking: true))
+            ->loadCount([
+                'reviewLikes as likes_count',
+                'reviewComments as comments_count',
+            ]);
+
+        $this->appendInteractionState(collect([$review]), $userId);
+
+        return $review;
+    }
+
+    private function appendInteractionState($reviews, ?int $userId): void
+    {
+        $likedReviewIds = [];
+
+        if ($userId && $reviews->isNotEmpty()) {
+            $likedReviewIds = ReviewLike::where('user_id', $userId)
+                ->whereIn('review_id', $reviews->pluck('id'))
+                ->pluck('review_id')
+                ->all();
+        }
+
+        $likedLookup = array_flip($likedReviewIds);
+
+        $reviews->each(function (Review $review) use ($likedLookup): void {
+            $review->setAttribute('is_liked', isset($likedLookup[$review->id]));
+            $review->setAttribute('comments', $review->reviewComments);
+        });
     }
 }

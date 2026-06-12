@@ -12,6 +12,7 @@ use App\Http\Controllers\Api\Profile\ProfileController;
 use App\Http\Controllers\Api\Reviews\ReviewController;
 use App\Http\Controllers\Api\Rooms\RoomController;
 use App\Http\Controllers\Api\Uploads\UploadController;
+use App\Http\Controllers\Api\Wishlists\WishlistController;
 use Illuminate\Support\Facades\Route;
 
 Route::post('auth/register', [AuthController::class, 'register']);
@@ -20,6 +21,7 @@ Route::post('auth/google', [AuthController::class, 'google']);
 
 $publicCatalogRoutes = function (): void {
     Route::apiResource('hotels', HotelController::class)->only(['index', 'show']);
+    Route::get('hotels/{hotel}/room-types', [RoomController::class, 'getRoomTypesByHotel'])->name('hotels.room-types.index');
     Route::get('hotels/{hotel}/rooms', [RoomController::class, 'hotelIndex'])->name('hotels.rooms.index');
     Route::get('hotels/{hotel}/rooms/{room}', [RoomController::class, 'hotelShow'])->name('hotels.rooms.show');
     Route::apiResource('rooms', RoomController::class)->only(['index', 'show']);
@@ -33,7 +35,18 @@ $publicCatalogRoutes();
 
 Route::prefix('v1')->as('v1.')->group($publicCatalogRoutes);
 
-Route::middleware('auth:sanctum')->group(function (): void {
+$customerRoutes = function (): void {
+    Route::get('my-bookings', [BookingController::class, 'index']);
+
+    Route::get('history', [WishlistController::class, 'index']);
+    Route::get('wishlist', [WishlistController::class, 'index']);
+    Route::post('wishlist', [WishlistController::class, 'store']);
+    Route::post('wishlist/toggle', [WishlistController::class, 'toggle']);
+    Route::delete('wishlist', [WishlistController::class, 'destroy']);
+    Route::delete('wishlist/{hotel}', [WishlistController::class, 'destroy']);
+};
+
+Route::middleware('auth:sanctum')->group(function () use ($customerRoutes): void {
     Route::get('auth/me', [AuthController::class, 'me']);
     Route::post('auth/logout', [AuthController::class, 'logout']);
 
@@ -43,6 +56,8 @@ Route::middleware('auth:sanctum')->group(function (): void {
     Route::post('profile/photo', [ProfileController::class, 'updatePhoto']);
 
     Route::post('uploads/images', [UploadController::class, 'image']);
+
+    $customerRoutes();
 
     Route::apiResource('hotels', HotelController::class)->only(['store', 'update', 'destroy']);
     Route::apiResource('rooms', RoomController::class)->only(['store', 'update', 'destroy']);
@@ -54,10 +69,16 @@ Route::middleware('auth:sanctum')->group(function (): void {
         ->name('bookings.receipt');
     Route::apiResource('bookings', BookingController::class);
     Route::apiResource('payments', PaymentController::class);
+    Route::post('reviews/{review}/like', [ReviewController::class, 'like']);
+    Route::post('reviews/{review}/comments', [ReviewController::class, 'comment']);
     Route::apiResource('reviews', ReviewController::class)->only(['store', 'update', 'destroy']);
     Route::apiResource('notifications', NotificationController::class);
 });
 
-Route::prefix('v1')->as('v1.')->middleware('auth:sanctum')->group(function (): void {
+Route::prefix('v1')->as('v1.')->middleware('auth:sanctum')->group(function () use ($customerRoutes): void {
+    $customerRoutes();
+
+    Route::post('reviews/{review}/like', [ReviewController::class, 'like']);
+    Route::post('reviews/{review}/comments', [ReviewController::class, 'comment']);
     Route::apiResource('reviews', ReviewController::class)->only(['store', 'update', 'destroy']);
 });
