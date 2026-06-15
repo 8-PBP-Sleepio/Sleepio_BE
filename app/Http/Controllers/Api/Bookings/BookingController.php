@@ -34,6 +34,8 @@ class BookingController extends Controller
                 'room.roomType',
                 'bookingAddons.addon',
                 'payment',
+                'review.user',
+                'review.reviewImages',
             ])
                 ->where('user_id', $request->user()->id)
                 ->latest()
@@ -247,6 +249,8 @@ class BookingController extends Controller
                 'room.roomType',
                 'bookingAddons.addon',
                 'payment',
+                'review.user',
+                'review.reviewImages',
             ])
                 ->where('user_id', $request->user()->id)
                 ->find($id);
@@ -286,6 +290,20 @@ class BookingController extends Controller
                     'status' => false,
                     'message' => 'Data not found',
                 ], 404);
+            }
+
+            if (in_array($booking->status, [Booking::STATUS_CANCELLED, Booking::STATUS_COMPLETED], true)) {
+                return response()->json([
+                    'status' => false,
+                    'message' => 'Booking cannot be cancelled',
+                ], 422);
+            }
+
+            if (Carbon::today()->greaterThanOrEqualTo($booking->check_in->startOfDay())) {
+                return response()->json([
+                    'status' => false,
+                    'message' => 'Booking can only be cancelled before check-in date',
+                ], 422);
             }
 
             // Jika booking sudah paid, kembalikan available_room
@@ -366,7 +384,32 @@ class BookingController extends Controller
         );
         $booking->setAttribute('receipt_data_url', route('bookings.receipt', $booking->id));
 
+        if ($booking->relationLoaded('review') && $booking->review?->relationLoaded('reviewImages')) {
+            $booking->review->reviewImages->each(function ($image): void {
+                $imageUrl = $image->image_url;
+                if (! $imageUrl) {
+                    return;
+                }
+
+                $image->setAttribute('image_url', $this->storageAssetUrl($imageUrl));
+            });
+        }
+
         return $booking;
+    }
+
+    private function storageAssetUrl(string $path): string
+    {
+        if (preg_match('/^https?:\/\//i', $path)) {
+            return $path;
+        }
+
+        $cleanPath = ltrim($path, '/');
+        if (str_starts_with($cleanPath, 'storage/')) {
+            $cleanPath = substr($cleanPath, strlen('storage/'));
+        }
+
+        return '/storage/'.$cleanPath;
     }
 
     private function receiptPayload(Booking $booking): array

@@ -34,6 +34,9 @@ class ReviewSystemTest extends TestCase
             'user_id' => $user->id,
             'room_id' => $room->id,
             'status' => Booking::STATUS_COMPLETED,
+            'check_in' => now()->subDays(3),
+            'check_out' => now()->subDay(),
+            'total_night' => 2,
         ]);
 
         $response = $this->actingAs($user, 'sanctum')->post('/api/v1/reviews', [
@@ -86,6 +89,9 @@ class ReviewSystemTest extends TestCase
             'user_id' => $user->id,
             'room_id' => $room->id,
             'status' => Booking::STATUS_PAID,
+            'check_in' => now()->subDays(3),
+            'check_out' => now()->subDay(),
+            'total_night' => 2,
         ]);
 
         $response = $this->actingAs($user, 'sanctum')->postJson('/api/v1/reviews', [
@@ -123,6 +129,9 @@ class ReviewSystemTest extends TestCase
             'user_id' => $owner->id,
             'room_id' => $room->id,
             'status' => Booking::STATUS_COMPLETED,
+            'check_in' => now()->subDays(3),
+            'check_out' => now()->subDay(),
+            'total_night' => 2,
         ]);
 
         $response = $this->actingAs($intruder, 'sanctum')->postJson('/api/v1/reviews', [
@@ -152,6 +161,9 @@ class ReviewSystemTest extends TestCase
             'user_id' => $reviewer->id,
             'room_id' => $room->id,
             'status' => Booking::STATUS_COMPLETED,
+            'check_in' => now()->subDays(3),
+            'check_out' => now()->subDay(),
+            'total_night' => 2,
         ]);
 
         $review = Review::factory()->create([

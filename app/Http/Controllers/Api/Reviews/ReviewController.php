@@ -7,6 +7,7 @@ use App\Models\Booking;
 use App\Models\Review;
 use App\Models\ReviewComment;
 use App\Models\ReviewLike;
+use Carbon\Carbon;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
@@ -94,7 +95,7 @@ class ReviewController extends Controller
                 'images.*' => 'required|image|mimes:jpg,jpeg,png,webp|max:2048',
             ]);
 
-            $booking = Booking::with('review')->find($validated['booking_id']);
+            $booking = Booking::find($validated['booking_id']);
 
             if (! $booking) {
                 return response()->json([
@@ -117,24 +118,47 @@ class ReviewController extends Controller
                 ], 422);
             }
 
-            if ($booking->review) {
+            if (Carbon::today()->lessThanOrEqualTo($booking->check_out->startOfDay())) {
+                return response()->json([
+                    'status' => false,
+                    'message' => 'Booking can only be reviewed after check-out date',
+                ], 422);
+            }
+
+            $existingReview = Review::withTrashed()
+                ->where('booking_id', $booking->id)
+                ->first();
+
+            if ($existingReview && ! $existingReview->trashed()) {
                 return response()->json([
                     'status' => false,
                     'message' => 'This booking already has a review',
                 ], 422);
             }
 
-            $data = DB::transaction(function () use ($request, $booking, $validated) {
+            $data = DB::transaction(function () use ($request, $booking, $validated, $existingReview) {
                 $imageUrls = $validated['image_urls'] ?? [];
                 $imageFiles = $request->file('images', []);
 
-                $review = Review::create([
-                    'user_id' => $request->user()->id,
-                    'room_id' => $booking->room_id,
-                    'booking_id' => $booking->id,
-                    'rating' => $validated['rating'],
-                    'comment' => $validated['comment'] ?? null,
-                ]);
+                if ($existingReview && $existingReview->trashed()) {
+                    $existingReview->restore();
+                    $existingReview->forceFill([
+                        'user_id' => $request->user()->id,
+                        'room_id' => $booking->room_id,
+                        'rating' => $validated['rating'],
+                        'comment' => $validated['comment'] ?? null,
+                    ])->save();
+                    $existingReview->reviewImages()->delete();
+                    $review = $existingReview;
+                } else {
+                    $review = Review::create([
+                        'user_id' => $request->user()->id,
+                        'room_id' => $booking->room_id,
+                        'booking_id' => $booking->id,
+                        'rating' => $validated['rating'],
+                        'comment' => $validated['comment'] ?? null,
+                    ]);
+                }
 
                 foreach ($imageUrls as $imageUrl) {
                     $review->reviewImages()->create(['image_url' => $imageUrl]);
@@ -225,16 +249,20 @@ class ReviewController extends Controller
                 'image_urls.*' => 'required|string|max:255',
                 'images' => 'nullable|array',
                 'images.*' => 'required|image|mimes:jpg,jpeg,png,webp|max:2048',
+                'replace_images' => 'nullable|boolean',
             ]);
 
             $data = DB::transaction(function () use ($data, $request, $validated) {
                 $imageUrls = $validated['image_urls'] ?? [];
                 $imageFiles = $request->file('images', []);
+                $replaceImages = (bool) ($validated['replace_images'] ?? false);
                 unset($validated['image_urls']);
+                unset($validated['images']);
+                unset($validated['replace_images']);
 
                 $data->update($validated);
 
-                if ($imageUrls !== [] || $imageFiles !== []) {
+                if ($replaceImages || $imageUrls !== [] || $imageFiles !== []) {
                     $data->reviewImages()->delete();
 
                     foreach ($imageUrls as $imageUrl) {
@@ -415,7 +443,29 @@ class ReviewController extends Controller
 
         $reviews->each(function (Review $review) use ($likedLookup): void {
             $review->setAttribute('is_liked', isset($likedLookup[$review->id]));
+            $review->reviewImages->each(function ($image): void {
+                $imageUrl = $image->image_url;
+                if (! $imageUrl) {
+                    return;
+                }
+
+                $image->setAttribute('image_url', $this->reviewImageUrl($imageUrl));
+            });
             $review->setAttribute('comments', $review->reviewComments);
         });
+    }
+
+    private function reviewImageUrl(string $imageUrl): string
+    {
+        if (preg_match('/^https?:\/\//i', $imageUrl)) {
+            return $imageUrl;
+        }
+
+        $path = ltrim($imageUrl, '/');
+        if (str_starts_with($path, 'storage/')) {
+            $path = substr($path, strlen('storage/'));
+        }
+
+        return '/storage/'.$path;
     }
 }
