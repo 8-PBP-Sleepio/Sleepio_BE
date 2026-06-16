@@ -280,6 +280,94 @@ class BookingController extends Controller
         }
     }
 
+    public function update(Request $request, $id)
+    {
+        DB::beginTransaction();
+
+        try {
+            $validated = $request->validate([
+                'remove_addon_id' => 'required|integer|exists:addons,id',
+            ]);
+
+            $booking = Booking::with(['bookingAddons.addon', 'payment'])
+                ->where('user_id', $request->user()->id)
+                ->find($id);
+
+            if (! $booking) {
+                DB::rollBack();
+                return response()->json([
+                    'status' => false,
+                    'message' => 'Data not found',
+                ], 404);
+            }
+
+            if (! in_array($booking->status, [Booking::STATUS_PENDING, Booking::STATUS_PAID], true)) {
+                DB::rollBack();
+                return response()->json([
+                    'status' => false,
+                    'message' => 'Booking addons can only be edited while booking is pending or paid',
+                ], 422);
+            }
+
+            if (Carbon::today()->greaterThanOrEqualTo($booking->check_in->startOfDay())) {
+                DB::rollBack();
+                return response()->json([
+                    'status' => false,
+                    'message' => 'Booking addons can only be edited before check-in date',
+                ], 422);
+            }
+
+            $bookingAddon = $booking->bookingAddons
+                ->firstWhere('addon_id', (int) $validated['remove_addon_id']);
+
+            if (! $bookingAddon) {
+                DB::rollBack();
+                return response()->json([
+                    'status' => false,
+                    'message' => 'Addon not found in this booking',
+                ], 404);
+            }
+
+            $refundAmount = (float) $bookingAddon->subtotal;
+            $bookingAddon->delete();
+
+            $remainingAddonTotal = BookingAddon::where('booking_id', $booking->id)->sum('subtotal');
+            $booking->update([
+                'total_price' => (float) $booking->subtotal + (float) $booking->admin_fee + (float) $remainingAddonTotal,
+            ]);
+
+            $booking = $this->attachReceiptLinks(
+                $booking->refresh()->load([
+                    'room.hotel',
+                    'room.roomType',
+                    'bookingAddons.addon',
+                    'payment',
+                    'review.user',
+                    'review.reviewImages',
+                ])
+            );
+
+            DB::commit();
+
+            return response()->json([
+                'status' => true,
+                'message' => $booking->status === Booking::STATUS_PAID
+                    ? 'Addon removed successfully. Addon fee will be refunded.'
+                    : 'Addon removed successfully.',
+                'refund_amount' => $refundAmount,
+                'data' => $booking,
+            ], 200);
+        } catch (\Exception $e) {
+            DB::rollBack();
+            return response()->json([
+                'status' => false,
+                'message' => $e->getMessage(),
+                'line' => $e->getLine(),
+                'file' => $e->getFile(),
+            ], 500);
+        }
+    }
+
     public function destroy(Request $request, $id)
     {
         try {
