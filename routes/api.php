@@ -67,6 +67,8 @@ Route::middleware('auth:sanctum')->group(function () use ($customerRoutes): void
 
     Route::get('bookings/{booking}/receipt', [BookingController::class, 'receipt'])
         ->name('bookings.receipt');
+    Route::delete('bookings/{booking}/addons/{addon}', [BookingController::class, 'destroyAddon'])
+        ->name('bookings.addons.destroy');
     Route::apiResource('bookings', BookingController::class);
     Route::apiResource('payments', PaymentController::class);
     Route::post('reviews/{review}/like', [ReviewController::class, 'like']);

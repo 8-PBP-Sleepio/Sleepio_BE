@@ -282,16 +282,42 @@ class BookingController extends Controller
 
     public function update(Request $request, $id)
     {
+        try {
+            $validated = $request->validate([
+                'status' => 'required|string|in:cancelled',
+            ]);
+
+            if ($validated['status'] === Booking::STATUS_CANCELLED) {
+                return $this->cancelBooking($request, $id);
+            }
+
+            return response()->json([
+                'status' => false,
+                'message' => 'Unsupported booking update',
+            ], 422);
+        } catch (\Exception $e) {
+            return response()->json([
+                'status' => false,
+                'message' => $e->getMessage(),
+                'line' => $e->getLine(),
+                'file' => $e->getFile(),
+            ], 500);
+        }
+    }
+
+    public function destroy(Request $request, $id)
+    {
+        return $this->cancelBooking($request, $id);
+    }
+
+    public function destroyAddon(Request $request, $bookingId, $addonId)
+    {
         DB::beginTransaction();
 
         try {
-            $validated = $request->validate([
-                'remove_addon_id' => 'required|integer|exists:addons,id',
-            ]);
-
             $booking = Booking::with(['bookingAddons.addon', 'payment'])
                 ->where('user_id', $request->user()->id)
-                ->find($id);
+                ->find($bookingId);
 
             if (! $booking) {
                 DB::rollBack();
@@ -317,8 +343,7 @@ class BookingController extends Controller
                 ], 422);
             }
 
-            $bookingAddon = $booking->bookingAddons
-                ->firstWhere('addon_id', (int) $validated['remove_addon_id']);
+            $bookingAddon = $booking->bookingAddons->firstWhere('addon_id', (int) $addonId);
 
             if (! $bookingAddon) {
                 DB::rollBack();
@@ -368,7 +393,7 @@ class BookingController extends Controller
         }
     }
 
-    public function destroy(Request $request, $id)
+    private function cancelBooking(Request $request, $id)
     {
         try {
             $booking = Booking::with('payment')->where('user_id', $request->user()->id)->find($id);
