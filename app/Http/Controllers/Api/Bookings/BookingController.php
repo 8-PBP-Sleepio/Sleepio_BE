@@ -505,7 +505,7 @@ class BookingController extends Controller
             'pdf_receipt_url',
             $booking->pdf_receipt ? Storage::disk('public')->url($booking->pdf_receipt) : null
         );
-        $booking->setAttribute('receipt_data_url', route('bookings.receipt', $booking->id));
+        $booking->setAttribute('receipt_data_url', route('bookings.public-receipt', $booking->booking_code));
 
         if ($booking->relationLoaded('review') && $booking->review?->relationLoaded('reviewImages')) {
             $booking->review->reviewImages->each(function ($image): void {
