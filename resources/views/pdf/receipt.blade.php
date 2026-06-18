@@ -140,9 +140,16 @@
             text-align: center;
         }
 
-        .qr-wrap img {
+        .qr-box {
+            display: inline-block;
             width: 96px;
             height: 96px;
+            padding-top: 26px;
+            border: 6px solid #111827;
+            font-size: 7px;
+            font-weight: bold;
+            line-height: 11px;
+            text-align: center;
         }
 
         .qr-text {
@@ -168,11 +175,6 @@
     $headerSrc = file_exists($headerPath)
         ? 'data:image/jpeg;base64,'.base64_encode(file_get_contents($headerPath))
         : null;
-    $qrSvg = \SimpleSoftwareIO\QrCode\Facades\QrCode::format('svg')
-        ->size(192)
-        ->margin(1)
-        ->generate($booking->booking_code);
-    $qrSrc = 'data:image/svg+xml;base64,'.base64_encode($qrSvg);
     $money = fn ($value) => 'Rp '.number_format((float) $value, 0, ',', '.');
     $date = fn ($value) => $value ? \Carbon\Carbon::parse($value)->format('d M Y') : '-';
 @endphp
@@ -265,7 +267,7 @@
         </div>
 
         <div class="qr-wrap">
-            <img src="{{ $qrSrc }}" alt="Booking QR">
+            <div class="qr-box">{{ $booking->booking_code }}</div>
             <div class="qr-text">Scan to verify booking</div>
         </div>
 

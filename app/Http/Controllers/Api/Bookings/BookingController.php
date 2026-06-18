@@ -14,7 +14,6 @@ use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
-use SimpleSoftwareIO\QrCode\Facades\QrCode;
 
 class BookingController extends Controller
 {
@@ -187,20 +186,7 @@ class BookingController extends Controller
                 ]);
             }
 
-            /**
-             * GENERATE QR CODE (Optional)
-             */
-            try {
-                $qrImage = QrCode::format('svg')
-                    ->size(300)
-                    ->generate($bookingCode);
-
-                $qrPath = 'qrcodes/' . $bookingCode . '.svg';
-                Storage::disk('public')->put($qrPath, $qrImage);
-                $booking->update(['qr_code' => $qrPath]);
-            } catch (\Throwable $e) {
-                // Skip QR generation jika error
-            }
+            $booking->update(['qr_code' => 'qrcodes/'.$bookingCode.'.svg']);
 
             $booking = $this->attachReceiptLinks($booking);
 
