@@ -317,7 +317,7 @@ class ReviewController extends Controller
                 ], 403);
             }
 
-            $data->delete();
+           $data->forceDelete();
 
             return response()->json([
                 'status' => true,
