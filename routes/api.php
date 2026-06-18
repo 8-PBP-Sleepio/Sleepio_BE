@@ -33,6 +33,9 @@ $publicCatalogRoutes = function (): void {
 
 $publicCatalogRoutes();
 
+Route::get('receipts/{bookingCode}', [BookingController::class, 'publicReceipt'])
+    ->name('bookings.public-receipt');
+
 Route::prefix('v1')->as('v1.')->group($publicCatalogRoutes);
 
 $customerRoutes = function (): void {
