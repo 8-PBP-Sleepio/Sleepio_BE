@@ -6,6 +6,7 @@ use App\Http\Controllers\Controller;
 use App\Models\Booking;
 use App\Models\Payment;
 use App\Models\Room;
+use App\Services\ReceiptPdfService;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
@@ -83,6 +84,10 @@ class PaymentController extends Controller
 
             $payment = Payment::create($validated);
             $this->syncBookingStatus($payment);
+
+            if ($payment->payment_status === Payment::STATUS_SUCCESS) {
+                app(ReceiptPdfService::class)->generateForBooking($payment->booking);
+            }
 
             return $payment->load(['booking.room.hotel']);
         });
@@ -193,6 +198,10 @@ class PaymentController extends Controller
 
                 $data->update($validated);
                 $this->syncBookingStatus($data);
+
+                if ($data->payment_status === Payment::STATUS_SUCCESS) {
+                    app(ReceiptPdfService::class)->generateForBooking($data->booking);
+                }
 
                 return $data->refresh()->load(['booking.room.hotel']);
             });

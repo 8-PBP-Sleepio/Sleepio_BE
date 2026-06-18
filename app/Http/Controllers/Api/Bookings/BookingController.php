@@ -8,6 +8,7 @@ use App\Models\Booking;
 use App\Models\BookingAddon;
 use App\Models\Room;
 use App\Models\User;
+use App\Services\ReceiptPdfService;
 use Carbon\Carbon;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -505,10 +506,7 @@ class BookingController extends Controller
                     ->header('Content-Type', 'text/html');
             }
 
-            $payload = $this->receiptPayload($booking);
-
-            return response($this->receiptHtml($payload), 200)
-                ->header('Content-Type', 'text/html');
+            return app(ReceiptPdfService::class)->responseForBooking($booking);
         } catch (\Exception $e) {
             return response('<!doctype html><html><head><title>Receipt Error</title><meta name="viewport" content="width=device-width, initial-scale=1"></head><body style="font-family: Arial, sans-serif; padding: 32px;"><h1>Receipt Error</h1><p>Receipt gagal dibuka.</p></body></html>', 500)
                 ->header('Content-Type', 'text/html');
@@ -619,99 +617,4 @@ class BookingController extends Controller
         ];
     }
 
-    private function receiptHtml(array $payload): string
-    {
-        $booking = $payload['booking'];
-        $guest = $payload['guest'];
-        $hotel = $payload['hotel'];
-        $room = $payload['room'];
-        $payment = $payload['payment'];
-        $price = $payload['price_detail'];
-        $addons = $payload['addons'];
-
-        $money = fn ($value): string => 'Rp '.number_format((float) $value, 0, ',', '.');
-        $date = function ($value): string {
-            if (! $value) {
-                return '-';
-            }
-
-            return Carbon::parse($value)->format('d M Y');
-        };
-        $escape = fn ($value): string => e((string) ($value ?? '-'));
-
-        $addonRows = collect($addons)->map(function (array $addon) use ($escape, $money): string {
-            return '<div class="row"><span>'.$escape($addon['name']).' x'.$escape($addon['qty']).'</span><strong>'.$money($addon['subtotal']).'</strong></div>';
-        })->implode('');
-
-        if ($addonRows === '') {
-            $addonRows = '<div class="row muted"><span>No add-ons</span><strong>Rp 0</strong></div>';
-        }
-
-        return '<!doctype html>
-<html lang="en">
-<head>
-  <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Sleepio Receipt '.$escape($booking['order_number']).'</title>
-  <style>
-    * { box-sizing: border-box; }
-    body { margin: 0; padding: 24px; font-family: Arial, sans-serif; background: #f3f5f9; color: #1f2937; }
-    .receipt { max-width: 440px; margin: 0 auto; background: #fff; border-radius: 14px; overflow: hidden; box-shadow: 0 10px 35px rgba(15, 23, 42, .14); }
-    .hero { background: #214da6; color: #fff; padding: 28px 28px 34px; }
-    .brand { font-size: 28px; font-weight: 800; letter-spacing: .5px; }
-    .subtitle { margin-top: 6px; opacity: .9; font-size: 13px; }
-    .content { padding: 24px 28px 28px; }
-    h1 { margin: 0 0 6px; font-size: 22px; }
-    h2 { margin: 22px 0 10px; padding: 9px 12px; background: #e9eef8; border-radius: 8px; font-size: 13px; letter-spacing: .8px; text-transform: uppercase; }
-    .code { color: #214da6; font-weight: 800; margin-bottom: 16px; }
-    .row { display: flex; justify-content: space-between; gap: 18px; padding: 7px 0; font-size: 14px; border-bottom: 1px solid #eef2f7; }
-    .row span { color: #667085; }
-    .row strong { text-align: right; font-weight: 700; }
-    .muted span, .muted strong { color: #98a2b3; }
-    .total { margin-top: 12px; padding-top: 14px; border-top: 2px solid #d8e0ef; display: flex; justify-content: space-between; align-items: center; }
-    .total span { font-weight: 800; }
-    .total strong { font-size: 22px; color: #214da6; }
-    .footer { padding: 18px 28px 26px; text-align: center; color: #667085; font-size: 12px; }
-    @media print { body { background: #fff; padding: 0; } .receipt { box-shadow: none; border-radius: 0; } }
-  </style>
-</head>
-<body>
-  <main class="receipt">
-    <section class="hero">
-      <div class="brand">Sleepio</div>
-      <div class="subtitle">Hotel Booking Receipt</div>
-    </section>
-    <section class="content">
-      <h1>Booking Receipt</h1>
-      <div class="code">'.$escape($booking['order_number']).'</div>
-
-      <h2>Booking Details</h2>
-      <div class="row"><span>Booking Date</span><strong>'.$date($booking['booking_date']).'</strong></div>
-      <div class="row"><span>Status</span><strong>'.$escape($booking['status']).'</strong></div>
-      <div class="row"><span>Guest</span><strong>'.$escape($guest['name']).'</strong></div>
-      <div class="row"><span>Email</span><strong>'.$escape($guest['email']).'</strong></div>
-      <div class="row"><span>Phone</span><strong>'.$escape($guest['phone']).'</strong></div>
-
-      <h2>Hotel Details</h2>
-      <div class="row"><span>Hotel</span><strong>'.$escape($hotel['name']).'</strong></div>
-      <div class="row"><span>Room</span><strong>'.$escape($room['name']).'</strong></div>
-      <div class="row"><span>Type</span><strong>'.$escape($room['type']).'</strong></div>
-      <div class="row"><span>Address</span><strong>'.$escape($hotel['address']).'</strong></div>
-      <div class="row"><span>Check-in</span><strong>'.$date($booking['check_in']).'</strong></div>
-      <div class="row"><span>Check-out</span><strong>'.$date($booking['check_out']).'</strong></div>
-      <div class="row"><span>Duration</span><strong>'.$escape($booking['duration_nights']).' Nights</strong></div>
-
-      <h2>Payment</h2>
-      <div class="row"><span>Method</span><strong>'.$escape($payment['method']).'</strong></div>
-      <div class="row"><span>Payment Status</span><strong>'.$escape($payment['status']).'</strong></div>
-      <div class="row"><span>Room Price</span><strong>'.$money($price['room_price']).'</strong></div>
-      '.$addonRows.'
-      <div class="row"><span>Admin Fee</span><strong>'.$money($price['admin_fee']).'</strong></div>
-      <div class="total"><span>Total Paid</span><strong>'.$money($price['total']).'</strong></div>
-    </section>
-    <section class="footer">Show this receipt during check-in. Thank you for booking with Sleepio.</section>
-  </main>
-</body>
-</html>';
-    }
 }
