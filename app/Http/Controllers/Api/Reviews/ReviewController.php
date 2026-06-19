@@ -14,6 +14,7 @@ use Illuminate\Validation\ValidationException;
 
 class ReviewController extends Controller
 {
+    // Mengambil daftar review, termasuk filter review bergambar dari upload camera/gallery.
     public function index(Request $request)
     {
         try {
@@ -82,6 +83,7 @@ class ReviewController extends Controller
         }
     }
 
+    // Membuat review untuk booking yang sudah paid/completed dan menyimpan foto review.
     public function store(Request $request)
     {
         try {
@@ -192,6 +194,7 @@ class ReviewController extends Controller
         }
     }
 
+    // Mengambil detail review beserta foto, komentar, dan status like.
     public function show($id)
     {
         try {
@@ -223,6 +226,7 @@ class ReviewController extends Controller
         }
     }
 
+    // Mengubah review dan mengganti/menambah foto review dari upload image.
     public function update(Request $request, $id)
     {
         try {
@@ -298,6 +302,7 @@ class ReviewController extends Controller
         }
     }
 
+    // Menghapus review milik user yang sedang login.
     public function destroy(Request $request, $id)
     {
         try {
@@ -333,6 +338,7 @@ class ReviewController extends Controller
         }
     }
 
+    // Toggle like/unlike pada review.
     public function like(Request $request, Review $review)
     {
         try {
@@ -365,6 +371,7 @@ class ReviewController extends Controller
         }
     }
 
+    // Menambahkan komentar pada review.
     public function comment(Request $request, Review $review)
     {
         try {
@@ -399,6 +406,7 @@ class ReviewController extends Controller
         }
     }
 
+    // Menentukan relasi yang perlu dimuat untuk data review.
     private function reviewRelations(bool $includeBooking = false): array
     {
         $relations = ['user', 'room.hotel', 'reviewImages', 'reviewComments.user'];
@@ -410,11 +418,13 @@ class ReviewController extends Controller
         return $relations;
     }
 
+    // Mengambil ID user login dari guard sanctum jika tersedia.
     private function authenticatedUserId(): ?int
     {
         return auth('sanctum')->id();
     }
 
+    // Menyiapkan payload review lengkap sebelum dikirim ke frontend.
     private function reviewPayload(Review $review, ?int $userId): Review
     {
         $review->load($this->reviewRelations(includeBooking: true))
@@ -428,6 +438,7 @@ class ReviewController extends Controller
         return $review;
     }
 
+    // Menambahkan status like dan URL gambar review yang bisa dibuka frontend.
     private function appendInteractionState($reviews, ?int $userId): void
     {
         $likedReviewIds = [];
@@ -455,6 +466,7 @@ class ReviewController extends Controller
         });
     }
 
+    // Mengubah path gambar review hasil upload menjadi URL publik.
     private function reviewImageUrl(string $imageUrl): string
     {
         if (preg_match('/^https?:\/\//i', $imageUrl)) {

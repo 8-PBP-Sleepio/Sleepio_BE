@@ -12,6 +12,7 @@ use Illuminate\Validation\ValidationException;
 
 class ProfileController extends Controller
 {
+    // Mengambil data profil user yang sedang login.
     public function show(Request $request)
     {
         try {
@@ -29,6 +30,7 @@ class ProfileController extends Controller
         }
     }
 
+    // Mengubah data profil seperti nama, email, phone, password, atau path foto.
     public function update(Request $request)
     {
         try {
@@ -87,6 +89,7 @@ class ProfileController extends Controller
         }
     }
 
+    // Menyimpan foto profil dari camera/gallery lalu mengupdate path foto user.
     public function updatePhoto(Request $request)
     {
         try {
@@ -120,6 +123,7 @@ class ProfileController extends Controller
         }
     }
 
+    // Membentuk payload profil lengkap dengan URL foto yang bisa dibuka frontend.
     private function profileData($user): array
     {
         return [
@@ -135,6 +139,7 @@ class ProfileController extends Controller
         ];
     }
 
+    // Mengubah path foto profil di storage menjadi URL publik.
     private function profilePhotoUrl(?string $profilePhoto): ?string
     {
         if (! $profilePhoto) {
@@ -148,6 +153,7 @@ class ProfileController extends Controller
         return Storage::disk('public')->url($profilePhoto);
     }
 
+    // Mengecek apakah password kosong atau hanya placeholder bintang.
     private function blankPassword(mixed $password): bool
     {
         if (! is_string($password)) {

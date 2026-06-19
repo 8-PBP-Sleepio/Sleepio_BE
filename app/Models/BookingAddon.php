@@ -19,6 +19,7 @@ class BookingAddon extends Model
         'subtotal',
     ];
 
+    // Mengatur tipe data quantity dan subtotal add-on booking.
     protected function casts(): array
     {
         return [
@@ -27,11 +28,13 @@ class BookingAddon extends Model
         ];
     }
 
+    // Relasi add-on terpilih ke booking pemiliknya.
     public function booking(): BelongsTo
     {
         return $this->belongsTo(Booking::class);
     }
 
+    // Relasi add-on terpilih ke master add-on.
     public function addon(): BelongsTo
     {
         return $this->belongsTo(Addon::class);

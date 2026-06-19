@@ -21,6 +21,7 @@ class Review extends Model
         'comment',
     ];
 
+    // Mengatur tipe data rating review.
     protected function casts(): array
     {
         return [
@@ -28,6 +29,7 @@ class Review extends Model
         ];
     }
 
+    // Menjalankan update rata-rata rating setelah review berubah.
     protected static function booted(): void
     {
         static::saved(fn (Review $review) => $review->refreshAverages());
@@ -35,36 +37,43 @@ class Review extends Model
         static::restored(fn (Review $review) => $review->refreshAverages());
     }
 
+    // Relasi review ke user pembuat review.
     public function user(): BelongsTo
     {
         return $this->belongsTo(User::class);
     }
 
+    // Relasi review ke kamar yang direview.
     public function room(): BelongsTo
     {
         return $this->belongsTo(Room::class);
     }
 
+    // Relasi review ke booking yang menjadi syarat review.
     public function booking(): BelongsTo
     {
         return $this->belongsTo(Booking::class);
     }
 
+    // Relasi review ke foto hasil upload dari camera/gallery.
     public function reviewImages(): HasMany
     {
         return $this->hasMany(ReviewImage::class)->orderBy('id');
     }
 
+    // Relasi review ke data like.
     public function reviewLikes(): HasMany
     {
         return $this->hasMany(ReviewLike::class);
     }
 
+    // Relasi review ke komentar user.
     public function reviewComments(): HasMany
     {
         return $this->hasMany(ReviewComment::class)->latest();
     }
 
+    // Menghitung ulang rata-rata rating kamar dan hotel setelah review berubah.
     public function refreshAverages(): void
     {
         $room = $this->room()->withTrashed()->first();

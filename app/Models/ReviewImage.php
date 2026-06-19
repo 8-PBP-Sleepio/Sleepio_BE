@@ -15,6 +15,7 @@ class ReviewImage extends Model
         'image_url',
     ];
 
+    // Relasi foto review ke review pemiliknya.
     public function review(): BelongsTo
     {
         return $this->belongsTo(Review::class);

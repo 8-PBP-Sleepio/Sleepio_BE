@@ -14,6 +14,7 @@ use Illuminate\Validation\ValidationException;
 
 class PaymentController extends Controller
 {
+    // Mengambil daftar payment milik booking user yang sedang login.
     public function index(Request $request)
     {
         try {
@@ -39,6 +40,7 @@ class PaymentController extends Controller
         }
     }
 
+    // Membuat payment untuk booking dan mengubah status booking jika pembayaran sukses.
     public function store(Request $request)
 {
     try {
@@ -108,6 +110,7 @@ class PaymentController extends Controller
     }
 }
 
+    // Mengambil detail payment beserta booking dan add-on-nya.
     public function show(Request $request, $id)
     {
         try {
@@ -141,6 +144,7 @@ class PaymentController extends Controller
         }
     }
 
+    // Mengubah data payment dan menyesuaikan stok kamar serta status booking.
     public function update(Request $request, $id)
     {
         try {
@@ -217,6 +221,7 @@ class PaymentController extends Controller
         }
     }
 
+    // Menghapus payment dan mengembalikan stok kamar jika payment sebelumnya sukses.
     public function destroy(Request $request, $id)
     {
         try {
@@ -260,6 +265,7 @@ class PaymentController extends Controller
         }
     }
 
+    // Menyinkronkan status booking berdasarkan status payment.
     private function syncBookingStatus(Payment $payment): void
     {
         $payment->loadMissing('booking');

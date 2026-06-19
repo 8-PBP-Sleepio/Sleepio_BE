@@ -15,6 +15,7 @@ use Illuminate\Validation\ValidationException;
 
 class BookingService
 {
+    // Membuat booking baru dalam transaction agar stok kamar, add-on, dan total harga tetap konsisten.
     public function create(User $user, array $payload): Booking
     {
         return DB::transaction(function () use ($user, $payload): Booking {
@@ -97,6 +98,7 @@ class BookingService
         });
     }
 
+    // Membuat kode booking unik dengan prefix SLP dan tanggal hari ini.
     public function generateBookingCode(): string
     {
         do {
@@ -109,6 +111,7 @@ class BookingService
     /**
      * @return Collection<int, array{addon_id: int, qty: int, subtotal: float}>
      */
+    // Menggabungkan add-on yang sama dan menghitung subtotal setiap add-on.
     private function prepareAddonRows(array $addons): Collection
     {
         $requested = collect($addons)

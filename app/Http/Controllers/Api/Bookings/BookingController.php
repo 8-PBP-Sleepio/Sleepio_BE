@@ -17,6 +17,7 @@ use SimpleSoftwareIO\QrCode\Facades\QrCode;
 
 class BookingController extends Controller
 {
+    // Mengambil daftar booking milik user yang sedang login.
     public function index(Request $request)
     {
         try {
@@ -61,6 +62,7 @@ class BookingController extends Controller
         }
     }
 
+    // Membuat booking baru dari kamar, tanggal menginap, jumlah tamu, dan add-on.
     public function store(Request $request)
     {
         DB::beginTransaction();
@@ -233,6 +235,7 @@ class BookingController extends Controller
         }
     }
 
+    // Mengambil detail satu booking milik user yang sedang login.
     public function show(Request $request, $id)
     {
         try {
@@ -280,6 +283,7 @@ class BookingController extends Controller
         }
     }
 
+    // Mengubah status booking, saat ini dipakai untuk proses cancel booking.
     public function update(Request $request, $id)
     {
         try {
@@ -305,11 +309,13 @@ class BookingController extends Controller
         }
     }
 
+    // Membatalkan booking lewat endpoint delete.
     public function destroy(Request $request, $id)
     {
         return $this->cancelBooking($request, $id);
     }
 
+    // Menghapus add-on dari booking yang masih bisa diedit sebelum check-in.
     public function destroyAddon(Request $request, $bookingId, $addonId)
     {
         DB::beginTransaction();
@@ -393,6 +399,7 @@ class BookingController extends Controller
         }
     }
 
+    // Menjalankan aturan pembatalan booking dan mengubah status menjadi cancelled.
     private function cancelBooking(Request $request, $id)
     {
         try {
@@ -446,6 +453,7 @@ class BookingController extends Controller
         }
     }
 
+    // Mengambil payload receipt booking untuk user yang berhak mengaksesnya.
     public function receipt(Request $request, $id)
     {
         try {
@@ -489,6 +497,7 @@ class BookingController extends Controller
         }
     }
 
+    // Menampilkan receipt publik berdasarkan booking code, biasanya dibuka dari QR.
     public function publicReceipt(string $bookingCode)
     {
         try {
@@ -515,6 +524,7 @@ class BookingController extends Controller
         }
     }
 
+    // Menambahkan URL receipt dan menormalkan URL gambar review pada data booking.
     private function attachReceiptLinks(Booking $booking): Booking
     {
         $booking->setAttribute(
@@ -537,6 +547,7 @@ class BookingController extends Controller
         return $booking;
     }
 
+    // Mengubah path file storage menjadi URL yang bisa dipakai frontend.
     private function storageAssetUrl(string $path): string
     {
         if (preg_match('/^https?:\/\//i', $path)) {
@@ -551,6 +562,7 @@ class BookingController extends Controller
         return '/storage/'.$cleanPath;
     }
 
+    // Membentuk struktur data receipt dari booking, guest, hotel, room, payment, dan add-on.
     private function receiptPayload(Booking $booking): array
     {
         $booking->loadMissing([
@@ -619,6 +631,7 @@ class BookingController extends Controller
         ];
     }
 
+    // Membuat halaman HTML sederhana untuk menampilkan receipt publik.
     private function receiptHtml(array $payload): string
     {
         $booking = $payload['booking'];

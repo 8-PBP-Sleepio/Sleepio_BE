@@ -37,6 +37,7 @@ class Booking extends Model
         'pdf_receipt',
     ];
 
+    // Mengatur tipe data field booking saat dibaca dari database.
     protected function casts(): array
     {
         return [
@@ -50,26 +51,31 @@ class Booking extends Model
         ];
     }
 
+    // Relasi booking ke user pemilik booking.
     public function user(): BelongsTo
     {
         return $this->belongsTo(User::class);
     }
 
+    // Relasi booking ke kamar yang dipesan.
     public function room(): BelongsTo
     {
         return $this->belongsTo(Room::class);
     }
 
+    // Relasi booking ke daftar add-on yang dipilih.
     public function bookingAddons(): HasMany
     {
         return $this->hasMany(BookingAddon::class);
     }
 
+    // Relasi booking ke data payment.
     public function payment(): HasOne
     {
         return $this->hasOne(Payment::class);
     }
 
+    // Relasi booking ke review setelah user selesai menginap.
     public function review(): HasOne
     {
         return $this->hasOne(Review::class);

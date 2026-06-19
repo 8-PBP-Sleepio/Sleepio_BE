@@ -10,6 +10,7 @@ use Illuminate\Validation\ValidationException;
 
 class UploadController extends Controller
 {
+    // Menerima file image dari camera/gallery dan menyimpannya ke folder upload yang dipilih.
     public function image(Request $request)
     {
         try {
