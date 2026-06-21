@@ -6,16 +6,6 @@ Sleepio merupakan aplikasi pemesanan hotel berbasis Flutter yang dikembangkan se
 
 Sleepio menyediakan berbagai fitur utama, seperti pencarian hotel, pemesanan kamar, pembayaran digital, pengelolaan wishlist, sistem ulasan pengguna, QR Code, dan pembuatan bukti transaksi dalam format PDF. Sistem dibangun menggunakan Flutter sebagai frontend, Laravel sebagai backend REST API, dan MySQL sebagai basis data.
 
-## Tujuan Pembelajaran
-
-Melalui pengembangan Sleepio, tim memperoleh pengalaman dalam:
-
-- Membangun aplikasi mobile menggunakan Flutter.
-- Mengimplementasikan autentikasi, CRUD, REST API, dan state management.
-- Mengintegrasikan Flutter dengan Laravel dan MySQL.
-- Memanfaatkan fitur native perangkat Android.
-- Mengembangkan kemampuan kerja sama tim, dokumentasi, pengujian, dan presentasi proyek.
-
 ## Tentang Sleepio
 
 Sleepio merupakan aplikasi yang membantu pengguna dalam:
